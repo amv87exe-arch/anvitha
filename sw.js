@@ -1,6 +1,6 @@
 // Offline support: app files are cached on install; Google Fonts are cached the first time they load.
-const VERSION = 'line-home-v1';
-const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'math.js', 'langdata.js', 'lang.js', 'games.js', 'main.js',
+const VERSION = 'line-home-v2';
+const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'math.js', 'langdata.js', 'lang.js', 'games.js', 'sync.js', 'main.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

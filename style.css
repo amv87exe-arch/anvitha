@@ -129,6 +129,15 @@ main#app > * + * { margin-top: 24px; }
 }
 .note::before { content: 'ℹ️  '; }
 .empty { color: var(--ink-soft); background: #fff; border: 1.5px dashed #c6d0e4; border-radius: 12px; padding: 16px; }
+.syncstat { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.syncstat::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: #9aa6c2; }
+.syncstat.ok::before { background: var(--ok); }
+.syncstat.syncing::before, .syncstat.waiting::before { background: var(--led); }
+.syncstat.auth::before, .syncstat.error::before { background: var(--no); }
+ol.steps { margin: 0 0 16px; padding-left: 1.4em; display: grid; gap: 8px; }
+ol.steps a { color: var(--line-ink); font-weight: 700; }
+.keyin { flex: 1 1 260px; min-height: 48px; padding: 8px 14px; border-radius: 12px; border: 0; background: #fff; box-shadow: inset 0 0 0 2px #c3cde3; font-family: ui-monospace, monospace; }
+.keyin:focus { box-shadow: inset 0 0 0 2px var(--line-ink); outline: none; }
 
 /* buttons */
 .btn {

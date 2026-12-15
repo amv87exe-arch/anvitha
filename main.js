@@ -236,7 +236,7 @@
         const tag = h('span', { class: 'wdone' });
         const row = h('div', { class: 'prow' + (i === week ? ' now' : '') + (i < week ? ' past' : '') });
         const upd = () => { const n = ['m', 'k', 'h'].filter(s => A.state.plan[`w${i}-${s}`]).length; tag.textContent = n === 3 ? '✓ done' : `${n}/3`; row.classList.toggle('complete', n === 3); };
-        const cb = (s, line, txt) => h('label', { class: 'pcell ' + line }, h('input', { type: 'checkbox', checked: A.state.plan[`w${i}-${s}`] ? 'checked' : false, onchange: e => { A.state.plan[`w${i}-${s}`] = e.target.checked; A.save(); upd(); } }), h('span', {}, txt));
+        const cb = (s, line, txt) => h('label', { class: 'pcell ' + line }, h('input', { type: 'checkbox', checked: A.state.plan[`w${i}-${s}`] ? 'checked' : false, onchange: e => { const pk = `w${i}-${s}`; A.state.plan[pk] = e.target.checked; (A.state.planT = A.state.planT || {})[pk] = Date.now(); A.save(); upd(); } }), h('span', {}, txt));
         row.append(h('div', { class: 'wk' }, h('b', {}, `Week ${i + 1}`), h('small', {}, d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })), i === week ? h('em', {}, 'this week') : null, tag),
           cb('m', 'math', w[0]), cb('k', 'kn', w[1]), cb('h', 'hi', w[2]));
         upd();
@@ -251,7 +251,7 @@
     };
     const importInput = h('input', { type: 'file', accept: 'application/json,.json', class: 'sr', onchange: e => {
       const f = e.target.files[0]; if (!f) return;
-      f.text().then(t => { const d = JSON.parse(t); if (!d || typeof d.best !== 'object') throw new Error('bad'); Object.assign(A.state, d); A.save(); A.drawStats(); A.toast('Progress restored'); A.render(); })
+      f.text().then(t => { const d = JSON.parse(t); if (!d || typeof d.best !== 'object') throw new Error('bad'); Object.assign(A.state, d); A.newEpoch(); A.save(); A.drawStats(); A.toast('Progress restored'); A.render(); })
         .catch(() => A.toast('That file is not a progress backup'));
     } });
 
@@ -307,13 +307,40 @@
               h('li', {}, 'Metric units and day/month/year dates are the same in both countries.'),
               h('li', {}, 'Karnataka requires Kannada to be taught in its schools, ICSE included. Ask the school which level she will join and whether there is a beginner track for children arriving from abroad.'),
               h('li', {}, 'Most Bengaluru schools start the year in late May or June, so arriving in April gives a few weeks to settle in.'))))),
-      h('section', { class: 'panel noprint' }, h('h2', {}, 'Progress data'),
-        h('p', { class: 'sub' }, 'Progress is saved only in this browser. To move it to the tablet or a phone, save a backup file here and restore it there.'),
+      syncPanel(),
+      h('section', { class: 'panel noprint' }, h('h2', {}, 'Backup file'),
+        h('p', { class: 'sub' }, 'A backup file is a copy of all progress you can keep safe. Restoring one replaces the current progress on every synced device.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn alt', onclick: exportData }, '💾 Save backup'),
           h('label', { class: 'btn alt' }, '📂 Restore backup', importInput),
-          h('button', { class: 'btn danger', onclick: () => { if (confirm('Delete all stars, scores, activity and plan ticks? This cannot be undone. Save a backup first if unsure.')) { localStorage.removeItem('anvitha-study-v1'); location.reload(); } } }, '🗑️ Reset all progress'))));
+          h('button', { class: 'btn danger', onclick: () => { if (confirm('Delete all stars, scores, activity and plan ticks on every synced device? This cannot be undone. Save a backup first if unsure.')) A.resetProgress(); } }, '🗑️ Reset all progress'))));
   };
+
+  function syncPanel() {
+    const S = A.sync, on = S.status !== 'off';
+    const stat = h('p', { class: 'syncstat ' + S.status, role: 'status' }, S.label());
+    const tick = () => { if (!stat.isConnected) { S.listeners.delete(tick); return; } stat.className = 'syncstat ' + S.status; stat.textContent = S.label(); };
+    S.listeners.add(tick);
+    if (on) return h('section', { class: 'panel noprint' }, h('h2', {}, '🔄 Sync between devices'), stat,
+      h('p', { class: 'sub' }, 'This device syncs automatically: when the app opens, after every quiz or game, and every few minutes. Use the same sync key on the laptop and the tablet.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => S.now() }, '🔄 Sync now'),
+        h('button', { class: 'btn alt', onclick: () => { if (confirm('Stop syncing on this device? Progress already here stays.')) { S.disconnect(); A.render(); } } }, 'Disconnect this device')));
+    const field = h('input', { type: 'password', class: 'keyin', placeholder: 'ghp_…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Sync key' });
+    const go = h('button', { class: 'btn' }, 'Connect');
+    go.onclick = () => {
+      go.disabled = true; go.textContent = 'Connecting…';
+      S.connect(field.value).then(() => { A.toast('Sync is on ✅'); A.render(); })
+        .catch(() => { go.disabled = false; go.textContent = 'Connect'; A.toast('That key did not work. Check you copied all of it and ticked "gist".'); });
+    };
+    return h('section', { class: 'panel noprint' }, h('h2', {}, '🔄 Sync between devices'), stat,
+      h('p', { class: 'sub' }, 'Keep the laptop and the tablet on the same stars, scores, streak and plan. Progress is stored in a private gist in your GitHub account. Do this once on each device:'),
+      h('ol', { class: 'steps' },
+        h('li', {}, h('a', { href: S.tokenUrl, target: '_blank', rel: 'noopener' }, 'Open GitHub to make a sync key'), '. Sign in, set Expiration to "No expiration", leave only ', h('b', {}, 'gist'), ' ticked, then press Generate token and copy it.'),
+        h('li', {}, 'Paste it here and press Connect.'),
+        h('li', {}, 'On the tablet, open Parents and do the same: either make a new key there, or send this key to yourself (email or WhatsApp) and paste it. Anyone with the key can read and change the progress, so don\'t share it.')),
+      h('div', { class: 'row' }, field, go));
+  }
 
   window.addEventListener('hashchange', A.render);
   A.drawStats();
