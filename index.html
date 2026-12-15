@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1a3a">
+<title>The Line Home · Anvitha's Study Corner</title>
+<!--
+  Direction contract — "The Line Home"
+  World: a night-time metro map fired in midnight-blue enamel. Three subject lines
+  (Maths scarlet, Kannada amber, Hindi green) run from Forlì to Bengaluru; topics are
+  stations; mastery (8/10+) lights a station. Lessons sit on porcelain-white platform
+  panels for legibility. Parent section is the "control room" (cobalt).
+  Type: Lexend (UI/reading), Baloo 2 / Baloo Tamma 2 (Devanagari / Kannada letterforms).
+  Motion: one authored moment — the train arriving / station mastered; all else quiet.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Baloo+2:wght@500;700;800&family=Baloo+Tamma+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body data-line="home">
+<a class="skip" href="#app">Skip to lesson</a>
+<header class="top">
+  <a class="brand" href="#/home" aria-label="The Line Home, go to the map">
+    <span class="roundel" aria-hidden="true"><i></i></span>
+    <span class="bname"><b>The Line Home</b><small>Anvitha · Forlì → Bengaluru</small></span>
+  </a>
+  <nav id="nav" aria-label="Lines"></nav>
+  <div class="stats">
+    <span class="chip" title="Stars earned"><span aria-hidden="true">⭐</span> <b id="stars">0</b><small>stars</small></span>
+    <span class="chip" title="Days in a row"><span aria-hidden="true">🔥</span> <b id="streak">0</b><small>day run</small></span>
+    <span class="chip india" title="Days until April 2027"><span aria-hidden="true">🇮🇳</span> <b id="days">0</b><small>days</small></span>
+    <button class="chip icon" id="soundBtn" title="Sound on or off" aria-label="Sound">🔔</button>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<dialog id="dlg"></dialog>
+<script src="core.js"></script>
+<script src="math.js"></script>
+<script src="langdata.js"></script>
+<script src="lang.js"></script>
+<script src="games.js"></script>
+<script src="main.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
