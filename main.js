@@ -9,6 +9,38 @@
   document.getElementById('nav').append(...NAV.map(([r, b, t]) => h('a', { href: `#/${r}`, 'data-r': r, class: 'pill-' + r }, h('i', { 'aria-hidden': 'true' }, b), h('span', {}, t))));
   document.getElementById('soundBtn').addEventListener('click', () => { A.state.sound = !A.state.sound; A.save(); A.drawStats(); });
 
+  /* ---------- full screen (remembered per device; browsers only allow entering it from a tap) ---------- */
+  (() => {
+    const root = document.documentElement, btn = document.getElementById('fsBtn'), FKEY = 'anvitha-fullscreen';
+    const enter = () => root.requestFullscreen || root.webkitRequestFullscreen;
+    const leave = () => (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (!enter()) return;
+    const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const go = () => { try { const p = enter().call(root, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+    const paint = () => {
+      const on = isFull();
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.title = on ? 'Leave full screen' : 'Full screen';
+      btn.setAttribute('aria-label', btn.title);
+    };
+    btn.hidden = false;
+    btn.addEventListener('click', () => {
+      if (isFull()) { localStorage.setItem(FKEY, '0'); leave(); }
+      else { localStorage.setItem(FKEY, '1'); go(); }
+    });
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, paint));
+    if (localStorage.getItem(FKEY) === '1') {
+      const resume = e => {
+        document.removeEventListener('pointerup', resume, true);
+        if (e.target.closest && e.target.closest('#fsBtn')) return;
+        if (!isFull()) go();
+      };
+      document.addEventListener('pointerup', resume, true);
+    }
+    paint();
+  })();
+
   /* ---------- line data ---------- */
   const LINE = {
     math: { name: 'Maths', bullet: 'M', color: '#ff4b5c' },
