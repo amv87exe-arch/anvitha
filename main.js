@@ -49,7 +49,7 @@
   };
   const stationsOf = k => k === 'math'
     ? A.mathTopics.map(t => ({ key: 'math-' + t.id, title: t.title, short: t.short, href: `#/math/${t.id}`, quiz: `#/math/${t.id}/quiz`, icon: t.icon }))
-    : A.langStations(k).map(s => ({ key: s.key, title: s.title, short: s.title, local: s.local, href: s.href, quiz: `#/${k}/quiz/${s.quiz}` }));
+    : A.langStations(k).map(s => ({ key: s.key, title: s.title, short: s.short || s.title, local: s.local, href: s.href, quiz: `#/${k}/quiz/${s.quiz}` }));
   const allStations = () => Object.fromEntries(['math', 'kn', 'hi'].flatMap(k => stationsOf(k).map(s => [s.key, { ...s, line: k }])));
   const nextOf = st => st.find(s => A.status(s.key) !== 'done') || st[st.length - 1];
   const doneToday = s => A.state.log.some(e => e.key === 'daily-' + s && A.dayStr(new Date(e.t)) === A.dayStr(new Date()));
@@ -133,69 +133,74 @@
   /* ================= PARENT CONTROL ROOM ================= */
   const START = new Date(2026, 11, 14);
   const PLAN = [
-    ['Numbers to 999 revision · tables ×2, ×5, ×10', 'Vowels ಅ–ಔ (13 swaras): say, trace', 'स्वर अ–औ (vowels): say, trace'],
-    ['Numbers to 9999 · place value, expanded form', 'Swaras + ಅಂ ಅಃ · picture words', 'स्वर + अं अः · picture words'],
-    ['Compare & order · Roman numerals I–XX', 'ಕ-ವರ್ಗ & ಚ-ವರ್ಗ consonants', 'क-वर्ग & च-वर्ग consonants'],
-    ['Add & subtract 3–4 digits (carry, borrow)', 'ಟ-ವರ್ಗ, ತ-ವರ್ಗ, ಪ-ವರ್ಗ', 'ट, त, प-वर्ग'],
-    ['Tables ×3, ×4, ×6 · Tables Express', 'ಯ ರ ಲ ವ ಶ ಷ ಸ ಹ ಳ · full alphabet recite', 'य र ल व श ष स ह · क्ष त्र ज्ञ · full alphabet'],
-    ['Tables ×7, ×8, ×9 · 2-digit × 1-digit', 'ಗುಣಿತ: ಾ ಿ ೀ (ka, kaa, ki, kee)', 'मात्रा: ा ि ी'],
-    ['Division: sharing, grouping, remainders', 'ಗುಣಿತ: ು ೂ ೆ ೇ', 'मात्रा: ु ू े ै'],
-    ['Fractions: ½ ¼ ⅓ and part of a group', 'ಗುಣಿತ: ೈ ೊ ೋ ೌ ಂ ಃ', 'मात्रा: ो ौ ं ः'],
-    ['Geometry: point, line, ray · 2D & 3D shapes', 'Words: family, body, colours', 'Words: family, body, colours'],
-    ['Time: clock to 5 min, a.m./p.m., calendar', 'Words: animals, fruits, nature', 'Words: animals, fruits, nature'],
-    ['Money: ₹ and paise, bills', 'Reading 2–3 letter words aloud', 'Reading 2–3 letter words aloud'],
-    ['Measurement: length, weight, capacity', 'Numbers 1–10 · digits ೦–೯ · days', 'Numbers 1–10 · digits ०–९ · days'],
-    ['Data: tally marks & pictographs · patterns', 'Simple sentences · write your name', 'Simple sentences · write your name'],
-    ['Word problems (all four operations)', 'Opposites & plurals (ಗಳು)', 'Opposites, plurals, gender'],
-    ['Mixed revision + printed worksheets', 'Short sentences: read & copy', 'Short sentences: read & copy'],
-    ['Mock test & weak stations', 'Revision · read a picture story', 'Revision · read a picture story']
+    ['Numbers to 999 revision · tables ×2, ×5, ×10', 'Vowels ಅ–ಔ (13 ಸ್ವರಗಳು): hear, say, trace', 'स्वर अ–औ: hear, say, trace'],
+    ['Numbers to 9999 · place value, expanded form', 'ಕ-ವರ್ಗ, ಚ-ವರ್ಗ · first-sound pictures', 'क-वर्ग, च-वर्ग · क से कबूतर'],
+    ['Compare & order, rounding · Roman numerals', 'ಟ, ತ, ಪ-ವರ್ಗ · ಯ ರ ಲ ವ ಶ ಷ ಸ ಹ ಳ', 'ट, त, प-वर्ग · य–ह · क्ष त्र ज्ञ श्र'],
+    ['Add & subtract up to 4 digits (carry, borrow)', 'ಕಾಗುಣಿತ: ಾ ಿ ೀ ು ೂ', 'मात्रा: ा ि ी ु ू ृ'],
+    ['Missing numbers · story sums (+ −)', 'ಕಾಗುಣಿತ: ೆ ೇ ೈ ೊ ೋ ೌ ಂ ಃ', 'मात्रा: े ै ो ौ · ं and ँ'],
+    ['Tables ×3, ×4, ×6 · properties of ×', 'ಒತ್ತಕ್ಷರ: ಅಮ್ಮ, ಹಕ್ಕಿ, ಅಜ್ಜ', 'संयुक्त अक्षर: बच्चा, बस्ता · र forms'],
+    ['Tables ×7–×9 · 2/3-digit × 1-digit, 2×2-digit', 'Picture words: family, home, vegetables', 'Picture words: kitchen, clothes, weather'],
+    ['Division: facts, remainders, 2-digit ÷ 1-digit', 'Action words: ಓದು, ಬರೆ, ಆಡು', 'पर्यायवाची: पानी = जल'],
+    ['Fractions: ½ ⅓ ¼, fraction of a group, compare', 'Numbers ೧–೫೦ and their names', 'गिनती १–५० · एक to पचास'],
+    ['Geometry: lines, shapes, circle, symmetry, perimeter', 'Opposites · one → many (ಗಳು, ಉಗಳು)', 'विलोम शब्द · वचन'],
+    ['Time: clock to the minute, a.m./p.m., time taken', 'ಅವನು, ಅವಳು, ಅದು · gender', 'लिंग: शेर → शेरनी'],
+    ['Calendar · money: ₹ and paise, bills', 'Days, months, ನಿನ್ನೆ-ಇಂದು-ನಾಳೆ, festivals', 'शब्द-भेद: संज्ञा, सर्वनाम, क्रिया, विशेषण'],
+    ['Measurement: units, conversions, m and cm', 'Sentences: fill the gap, read aloud', 'वाक्य: रहा, रही, रहे'],
+    ['Data: tally marks & pictographs · patterns', 'Read a story (2 passages) and answer', 'अपठित गद्यांश (2 passages)'],
+    ['Word problems (all four operations) + worksheets', 'Read the other 2 passages · write about a picture', 'The other 2 passages · चित्र वर्णन'],
+    ['Mock test & weak stations', 'Revision of weak stations', 'Revision of weak stations']
   ];
 
   /* [chapter, what it covers, site station keys, how to teach] */
   const SYL = {
     math: [
-      ['Numbers up to 9999', 'Place value (Th H T O), expanded form, number names, compare & order, before/after/between, even & odd, ordinals', ['math-numbers'], 'Use the block builder: let her add a 10th block and watch it swap places. Read numbers aloud the Indian way: "four thousand three hundred twenty-one".'],
+      ['Numbers up to 9999', 'Place value (Th H T O), expanded form, number names, compare & order, 1/10/100/1000 more or less, even & odd, rounding to 10 and 100, ordinals', ['math-numbers'], 'Use the block builder: let her add a 10th block and watch it swap places. Read numbers aloud the Indian way: "four thousand three hundred twenty-one".'],
       ['Roman numerals', 'I, V, X, L; add and subtract rules; up to 39 or 50', ['math-roman'], 'Point them out on clocks and old buildings. The rule: a smaller letter before a bigger one means subtract.'],
-      ['Addition', '3–4 digit addition with carrying, adding in columns, properties, estimation', ['math-addsub', 'math-word'], 'Insist on writing digits in the right columns. Indian books show the carry digit above the column.'],
-      ['Subtraction', '3–4 digit subtraction with borrowing, checking by adding back', ['math-addsub', 'math-word'], 'Borrowing across zeros (e.g. 4002 − 1357) is the usual sticking point. Do 3 of these on paper.'],
-      ['Multiplication', 'Tables 2 to 10, multiplying by 10 and 100, 2/3-digit × 1-digit', ['math-mult'], 'Tables must be automatic by April. Five minutes of Tables Express a day is enough.'],
-      ['Division', 'Division facts from tables, equal sharing, remainders, simple long division by 1-digit', ['math-div'], 'The Italian division layout is different (divisor on the right). Teach the layout in her new school’s book.'],
-      ['Fractions', 'Half, one-third, one-quarter, numerator & denominator, fraction of a collection', ['math-frac'], 'Cut a roti or a pizza! Then ask "what is ¼ of 12 sweets?" with real objects.'],
-      ['Money', 'Rupees and paise (₹1 = 100 paise), adding/subtracting money, simple bills', ['math-money'], 'Play shop with Indian prices. Paise are rare in real life now but still appear in textbooks.'],
-      ['Measurement', 'Length (cm, m, km), weight (g, kg), capacity (mL, L), simple conversions', ['math-measure'], 'Same metric units as Italy, so this is quick. Focus on conversions and word problems.'],
-      ['Time & calendar', 'Clock to 5 minutes, a.m./p.m., days, months, reading a calendar', ['math-time'], 'Italy uses the 24-hour clock a lot (15:30). Practise saying it as 3:30 p.m.'],
-      ['Geometry', 'Point, line, ray, line segment; 2D shapes, sides & corners; 3D solids; circle', ['math-shape'], 'Go on a shape hunt at home: cube (dice), cylinder (glass), cone, sphere.'],
-      ['Patterns', 'Shape and number patterns, odd/even patterns, skip counting', ['math-shape'], 'Ask her to invent a pattern and explain its rule.'],
-      ['Data handling', 'Tally marks, reading and drawing pictographs', ['math-data'], 'Make a tally of the family’s favourite fruit, then draw a pictograph together.'],
-      ['Mental maths & word problems', 'Choosing the operation from clue words; two-step problems', ['math-word', 'math-mixed'], 'Have her underline the clue words (altogether, left, each, share) before solving.']
+      ['Addition', 'Up to 4-digit addition with carrying (sum within 9999), missing addends, story sums', ['math-addsub', 'math-word'], 'Insist on writing digits in the right columns. Indian books show the carry digit above the column.'],
+      ['Subtraction', 'Up to 4-digit subtraction with borrowing, checking by adding back, "how many more"', ['math-addsub', 'math-word'], 'Borrowing across zeros (e.g. 4002 − 1357) is the usual sticking point. Do 3 of these on paper.'],
+      ['Multiplication', 'Tables 2 to 10, properties (×0, ×1, order), ×10 and ×100, 2/3-digit × 1-digit, 2-digit × 2-digit', ['math-mult'], 'Tables must be automatic by April. Five minutes of Tables Express a day is enough.'],
+      ['Division', 'Division facts from tables, ÷1, ÷ itself, 0 ÷ n, remainders, 2-digit ÷ 1-digit, checking by multiplying', ['math-div'], 'The Italian division layout is different (divisor on the right). Teach the layout in her new school’s book.'],
+      ['Fractions', 'Half, one-third, one-quarter, numerator & denominator, fraction of a collection, comparing like and unit fractions', ['math-frac'], 'Cut a roti or a pizza! Then ask "what is ¼ of 12 sweets?" with real objects.'],
+      ['Money', 'Rupees and paise (₹1 = 100 paise), converting, adding/subtracting money, bills, change', ['math-money'], 'Play shop with Indian prices. Paise are rare in real life now but still appear in textbooks.'],
+      ['Measurement', 'Length (cm, m, km), weight (g, kg), capacity (mL, L), converting, mixed units like 2 m 35 cm', ['math-measure'], 'Same metric units as Italy, so this is quick. Focus on conversions and word problems.'],
+      ['Time & calendar', 'Clock to the minute, a.m./p.m., time taken, hours/minutes/days/weeks, days and months, reading a calendar', ['math-time'], 'Italy uses the 24-hour clock a lot (15:30). Practise saying it as 3:30 p.m.'],
+      ['Geometry', 'Point, line, ray, line segment; 2D shapes, sides & corners; circle (centre, radius, diameter); symmetry; perimeter; solids (faces, edges, corners)', ['math-shape'], 'Go on a shape hunt at home: cube (dice), cylinder (glass), cone, sphere. Measure a book with a ruler to find its perimeter.'],
+      ['Patterns', 'Shape and number patterns, skip counting', ['math-shape'], 'Ask her to invent a pattern and explain its rule.'],
+      ['Data handling', 'Tally marks, reading pictographs and tally tables, comparing and totals', ['math-data'], 'Make a tally of the family’s favourite fruit, then draw a pictograph together.'],
+      ['Mental maths & word problems', 'Choosing the operation from clue words; remainder and "how many more" problems', ['math-word', 'math-mixed'], 'Have her underline the clue words (altogether, left, each, share) before solving.']
     ],
     kn: [
       ['ಸ್ವರಗಳು · Vowels', 'ಅ to ಔ, with ಅಂ ಅಃ (yogavahas)', ['kn-listen'], 'She already speaks Kannada. Say a word she knows and ask which vowel it starts with.'],
       ['ವ್ಯಂಜನಗಳು · Consonants', 'ಕ-ವರ್ಗ to ಪ-ವರ್ಗ, then ಯ ರ ಲ ವ ಶ ಷ ಸ ಹ ಳ', ['kn-listen', 'kn-start'], 'Learn one varga (row of 5) at a time. Trace on screen, then copy 5 times in a notebook.'],
-      ['ಗುಣಿತಾಕ್ಷರಗಳು · Kagunita', 'Consonant + vowel sign: ಕ ಕಾ ಕಿ ಕೀ ಕು ಕೂ…', ['kn-matra'], 'Recite the kagunita chart like a song. Indian children learn it by chanting.'],
-      ['ಒತ್ತಕ್ಷರಗಳು · Joined letters', 'Ottakshara: ಕ್ಕ, ತ್ತ, ಮ್ಮ, ನ್ನ, ಲ್ಲ…', [], 'Teach after kagunita feels easy. Start with doubled letters in words she knows: ಅಮ್ಮ, ಅಪ್ಪ, ಅಕ್ಕ.'],
-      ['ಪದಗಳು · Vocabulary', 'Family, body, animals, fruit, colours, home, nature', ['kn-picword', 'kn-meaning'], 'Label things at home with sticky notes in Kannada.'],
-      ['ಅಂಕಿಗಳು · Numbers', 'Kannada digits ೦–೯ and number words', ['kn-digits'], 'Kannada digits appear on some buses and signboards in Bengaluru. Make it a spotting game.'],
+      ['ಕಾಗುಣಿತ · Kagunita', 'Consonant + vowel sign: ಕ ಕಾ ಕಿ ಕೀ ಕು ಕೂ…', ['kn-matra'], 'Recite the kagunita chart like a song. Indian children learn it by chanting.'],
+      ['ಒತ್ತಕ್ಷರಗಳು · Joined letters', 'Ottakshara: ಕ್ಕ, ಜ್ಜ, ಮ್ಮ, ದ್ರ…', ['kn-ottu'], 'Teach after kagunita feels easy. Start with doubled letters in words she knows: ಅಮ್ಮ, ಅಪ್ಪ, ಅಕ್ಕ.'],
+      ['ಪದಗಳು · Vocabulary', 'Family, home, vegetables, animals, school, vehicles', ['kn-picword'], 'Label things at home with sticky notes in Kannada.'],
+      ['ಕ್ರಿಯಾಪದಗಳು · Action words', 'ಓದು, ಬರೆ, ಆಡು, ಹಾಡು, ತಿನ್ನು…', ['kn-verbs'], 'Play "Simon says" in Kannada: ಕುಳಿತುಕೊ, ಎದ್ದೇಳು, ಓಡು.'],
+      ['ಅಂಕಿಗಳು · Numbers', 'Kannada digits ೦–೯ and number names to 50', ['kn-digits'], 'Kannada digits appear on some buses and signboards in Bengaluru. Make it a spotting game.'],
       ['ವಿರುದ್ಧಾರ್ಥಕ ಪದಗಳು · Opposites', 'ದೊಡ್ಡ–ಚಿಕ್ಕ and other pairs', ['kn-opposite'], 'Act them out: big and small, up and down.'],
-      ['ಏಕವಚನ–ಬಹುವಚನ · Plurals', 'Adding ಗಳು / ಉಗಳು', ['kn-plural'], 'Count things aloud: ಒಂದು ಮರ, ಎರಡು ಮರಗಳು.'],
-      ['ವಾಕ್ಯಗಳು · Sentences', 'Reading and copying short sentences', ['kn-sentence'], 'Read each sentence 3 times: you read, she reads with you, she reads alone.'],
-      ['ದಿನಗಳು, ತಿಂಗಳುಗಳು · Days & months', 'Days of the week, months', [], 'Say the day in Kannada every morning at breakfast.'],
+      ['ಏಕವಚನ–ಬಹುವಚನ · Plurals', 'Adding ಗಳು / ಉಗಳು / ರು', ['kn-plural'], 'Count things aloud: ಒಂದು ಮರ, ಎರಡು ಮರಗಳು.'],
+      ['ಲಿಂಗ · Gender', 'ಅವನು, ಅವಳು, ಅದು', ['kn-gender'], 'Point at family members and pets: ಅವನು ಅಪ್ಪ, ಅವಳು ಅಮ್ಮ, ಅದು ಬೆಕ್ಕು.'],
+      ['ದಿನಗಳು, ತಿಂಗಳುಗಳು · Days & months', 'Days of the week, months, ನಿನ್ನೆ-ಇಂದು-ನಾಳೆ, festivals', ['kn-days'], 'Say the day in Kannada every morning at breakfast.'],
+      ['ವಾಕ್ಯಗಳು · Sentences', 'Reading and completing short sentences', ['kn-sentence'], 'Read each sentence 3 times: you read, she reads with you, she reads alone.'],
+      ['ಓದಿ ಉತ್ತರಿಸಿ · Reading', 'Short passages with questions', ['kn-read'], 'Let her read aloud first, then answer the questions out loud before tapping.'],
       ['ಪದ್ಯಗಳು · Rhymes', 'Short Kannada rhymes and songs', [], 'Find Kannada children’s rhymes online and sing along.'],
       ['ಚಿತ್ರ ನೋಡಿ ಬರೆಯಿರಿ · Picture writing', 'Write 3–4 sentences about a picture', [], 'Start out loud: she describes the picture in Kannada, you write it, she copies it.']
     ],
     hi: [
       ['वर्णमाला: स्वर · Vowels', 'अ to औ, with अं अः', ['hi-listen'], 'She knows spoken Hindi. Say words she knows and find their first letter.'],
-      ['वर्णमाला: व्यंजन · Consonants', 'क-वर्ग to प-वर्ग, य र ल व, श ष स ह, क्ष त्र ज्ञ', ['hi-listen', 'hi-start'], 'Use a 4-line notebook and draw the शिरोरेखा (top line) last.'],
-      ['मात्राएँ · Vowel signs', 'ा ि ी ु ू ृ े ै ो ौ ं ः', ['hi-matra'], 'The ि matra is written BEFORE the letter but said after it. Expect this mix-up.'],
-      ['संयुक्त अक्षर · Joined letters', 'Half letters: क्य, स्त, प्र…', [], 'Teach once all matras are easy. Show how the half letter loses its standing line.'],
-      ['शब्द भंडार · Vocabulary', 'Family, body, animals, fruit, colours, home', ['hi-picword', 'hi-meaning'], 'Play "I spy" in Hindi: मैं एक लाल चीज़ देख रही हूँ…'],
-      ['गिनती · Numbers', 'Hindi digits ०–९ and number words (books go up to 50 or 100)', ['hi-digits'], 'Hindi number words 11–100 are irregular. Learn 10 a week by chanting.'],
-      ['विलोम शब्द · Opposites', 'दिन–रात, बड़ा–छोटा…', ['hi-opposite'], 'Say one word, she shouts the opposite.'],
+      ['वर्णमाला: व्यंजन · Consonants', 'क-वर्ग to प-वर्ग, य र ल व, श ष स ह, क्ष त्र ज्ञ श्र', ['hi-listen', 'hi-start'], 'Use a 4-line notebook and draw the शिरोरेखा (top line) last.'],
+      ['मात्राएँ · Vowel signs', 'ा ि ी ु ू ृ े ै ो ौ', ['hi-matra'], 'The ि matra is written BEFORE the letter but said after it. Expect this mix-up.'],
+      ['अनुस्वार, अनुनासिक · Bindu', 'ं (अंगूर) and ँ (चाँद)', ['hi-bindu'], 'Say the words with a hand on the nose: ँ makes the sound go through the nose.'],
+      ['संयुक्त अक्षर · Joined letters', 'Half letters (बच्चा, बस्ता) and the forms of र (प्र, र्म, ट्र)', ['hi-joined'], 'Teach once all matras are easy. Show how the half letter loses its standing line.'],
+      ['शब्द भंडार · Vocabulary', 'Kitchen, clothes, weather, birds, helpers', ['hi-picword'], 'Play "I spy" in Hindi: मैं एक लाल चीज़ देख रही हूँ…'],
+      ['पर्यायवाची · Synonyms', 'पानी–जल, सूरज–सूर्य…', ['hi-synonym'], 'Do 3 pairs a week once reading is fluent.'],
+      ['गिनती · Numbers', 'Hindi digits ०–९ and number words to 50', ['hi-digits'], 'Hindi number words 11–100 are irregular. Learn 10 a week by chanting.'],
+      ['विलोम शब्द · Opposites', 'दिन–रात, आना–जाना…', ['hi-opposite'], 'Say one word, she shouts the opposite.'],
       ['वचन · Singular/plural', 'लड़का–लड़के, किताब–किताबें', ['hi-plural'], 'Point at one thing, then many, and say both forms.'],
-      ['लिंग · Gender', 'पुल्लिंग / स्त्रीलिंग, verb endings (खाता / खाती)', ['hi-gender'], 'She hears the right gender from family. Ask: is it अच्छा or अच्छी?'],
-      ['संज्ञा, सर्वनाम, क्रिया, विशेषण', 'Naming, pronoun, action and describing words', [], 'Use sentences she already says. Colour nouns and verbs differently in a written sentence.'],
-      ['पर्यायवाची · Synonyms', 'पानी–जल, सूरज–सूर्य…', [], 'Do 3 pairs a week once reading is fluent.'],
-      ['वाक्य और अपठित गद्यांश · Reading', 'Short sentences, then a short unseen passage with questions', ['hi-sentence'], 'Read aloud together daily. Ask one question about each sentence.'],
+      ['लिंग · Gender', 'पुल्लिंग / स्त्रीलिंग: शेर–शेरनी, is किताब masculine or feminine?', ['hi-gender'], 'She hears the right gender from family. Ask: is it अच्छा or अच्छी?'],
+      ['संज्ञा, सर्वनाम, क्रिया, विशेषण', 'Naming, pronoun, action and describing words', ['hi-parts'], 'Use sentences she already says. Colour nouns and verbs differently in a written sentence.'],
+      ['वाक्य · Sentences', 'रहा / रही / रहे and other gaps', ['hi-sentence'], 'Read aloud together daily. Ask one question about each sentence.'],
+      ['अपठित गद्यांश · Unseen passage', 'Read a short passage and answer questions', ['hi-read'], 'Let her read aloud first and find the answer line with her finger.'],
       ['चित्र वर्णन · Picture description', 'Write 3–5 sentences about a picture', [], 'She speaks first, then writes. Spelling can be fixed later.']
     ]
   };
