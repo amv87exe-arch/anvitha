@@ -1,5 +1,5 @@
 'use strict';
-/* Games: Tables Express + Number-line hop (maths), Memory match + Word builder (Kannada / Hindi) */
+/* Games: Tables Express + Number-line hop (maths), Memory match + Word builder (Kannada / Hindi), Quick-fire sprint (Science, GK, English, EVS) */
 (() => {
   const { h, ri, pick, shuffle } = A;
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -271,4 +271,80 @@
   };
 
   A.langGames = { match, build };
+
+  /* ============ Quick-fire sprint (Science, GK, English, EVS) ============ */
+  const sprint = (root, subject, name) => {
+    const pool = A.subjectQuestions(subject), g = A.grade(subject);
+    const best = () => (A.state.sprint || {})[subject] || 0;
+    const stage = h('section', { class: 'panel sprint' });
+    root.append(crumbs(`#/${subject}`, `${name} line`, 'Quick-fire sprint'),
+      gameHead('⚡', 'Quick-fire sprint', `Answer as many Class ${g} ${name} questions as you can in 60 seconds. Every right answer moves the train one station closer to Bengaluru.`), stage);
+
+    const intro = () => stage.replaceChildren(
+      h('div', { class: 'xintro' },
+        h('p', { class: 'xbest' }, h('small', {}, 'Best run'), h('b', {}, best()), h('small', {}, 'stations')),
+        h('div', {}, h('p', {}, 'Tap the right answer, or press 1, 2, 3 or 4.'), h('p', { class: 'sub' }, 'A wrong answer shows the right one for a moment, so you learn while you ride.'),
+          h('button', { class: 'btn big', onclick: play }, 'All aboard ▶'))));
+
+    const play = () => {
+      let right = 0, tries = 0, left = 60, alive = true, deck = [];
+      const timeEl = h('b', {}, '60'), bar = h('i'), scoreEl = h('b', {}, '0');
+      const train = h('span', { class: 'xtrain', 'aria-hidden': 'true' }, '🚂');
+      const track = h('div', { class: 'xtrack', 'aria-hidden': 'true' }, [...Array(21)].map((_, i) => h('i', { class: i === 20 ? 'end' : '' })), train);
+      const qEl = h('p', { class: 'qtext', 'aria-live': 'polite' }), opts = h('div', { class: 'opts' }), fb = h('p', { class: 'fb', 'aria-live': 'polite' });
+      const next = () => {
+        if (!deck.length) deck = shuffle(pool);
+        const q = deck.pop();
+        qEl.textContent = q.prompt; fb.className = 'fb'; fb.replaceChildren();
+        opts.replaceChildren(...shuffle(q.options).map(o => {
+          const b = h('button', { class: 'opt', onclick: () => answer(q, o, b) }, h('span', {}, o));
+          b.dataset.v = o;
+          return b;
+        }));
+      };
+      const answer = (q, o, btn) => {
+        if (!alive) return;
+        alive = false; tries++;
+        const ok = o === q.answer;
+        opts.querySelectorAll('.opt').forEach(b => { b.disabled = true; if (b.dataset.v === q.answer) b.classList.add('right'); });
+        A.beep(ok);
+        if (ok) {
+          right++; scoreEl.textContent = right; train.style.left = `${Math.min(right, 20) * 5}%`;
+          if (right % 5 === 0) A.toast(`${right} stations! 🚉`);
+        } else {
+          btn.classList.add('wrong'); fb.className = 'fb no';
+          fb.replaceChildren(h('strong', {}, `It’s ${q.answer}.`), q.explain ? h('span', {}, ` ${q.explain}`) : null);
+        }
+        setTimeout(() => { if (left > 0 && stage.isConnected) { alive = true; next(); } }, ok ? 450 : 1800);
+      };
+      const onKey = e => { const n = +e.key, b = opts.querySelectorAll('.opt'); if (alive && n >= 1 && n <= b.length) b[n - 1].click(); };
+      document.addEventListener('keydown', onKey);
+      stage.replaceChildren(
+        h('div', { class: 'xhud' }, h('span', {}, '⏱️ ', timeEl, ' s'), h('div', { class: 'meter time' }, bar), h('span', {}, '🚉 ', scoreEl)),
+        track, h('div', { class: 'quiz' }, qEl, opts, fb));
+      next();
+      const iv = setInterval(() => {
+        if (!stage.isConnected) { clearInterval(iv); document.removeEventListener('keydown', onKey); return; }
+        left--; timeEl.textContent = left; bar.style.width = `${left / 60 * 100}%`;
+        if (left <= 0) { clearInterval(iv); document.removeEventListener('keydown', onKey); alive = false; finish(right, tries); }
+      }, 1000);
+    };
+
+    const finish = (right, tries) => {
+      const old = best(), rec = right > old;
+      if (rec) A.state.sprint = { ...(A.state.sprint || {}), [subject]: right };
+      A.log(`${subject}-sprint`, `${name} sprint`, right, tries);
+      const stars = Math.floor(right / 5);
+      reward(stars, stars ? `+${stars} ⭐` : 'Good try!');
+      if (rec && right) { A.chime(); A.confetti(); }
+      stage.replaceChildren(h('div', { class: 'ticket' + (rec ? ' gold' : '') },
+        h('div', { class: 'stub' }, h('b', {}, right), h('small', {}, 'stations')),
+        h('div', { class: 'tmain' }, h('h2', {}, rec && right ? 'New record! 🏆' : 'End of the line'),
+          h('p', {}, `${right} right out of ${tries} tries. ${rec ? `Your old best was ${old}.` : `Best run: ${best()}.`}`),
+          h('p', { class: 'earn' }, stars ? `+${stars} ⭐  (one star for every 5 stations)` : 'Reach 5 stations to earn a ⭐'),
+          h('div', { class: 'row' }, h('button', { class: 'btn', onclick: play }, 'Ride again ↻'), h('a', { class: 'btn alt', href: `#/${subject}` }, `${name} line`)))));
+    };
+    intro();
+  };
+  A.subjectGames = { sprint };
 })();

@@ -7,7 +7,7 @@
   const A = window.A;
   const TKEY = 'anvitha-sync-token', GKEY = 'anvitha-sync-gist';
   const FILE = 'line-home-progress.json', DESC = 'Line Home: Anvitha progress sync (keep this)';
-  const SHARED = ['epoch', 'stars', 'starsBy', 'best', 'bestT', 'reset', 'plan', 'planT', 'streak', 'lastDay', 'log'];
+  const SHARED = ['epoch', 'stars', 'starsBy', 'best', 'bestT', 'reset', 'lessonRev', 'plan', 'planT', 'streak', 'lastDay', 'log'];
   const DEV = localStorage.getItem('anvitha-device') || (() => { const d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem('anvitha-device', d); return d; })();
   const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Line%20Home%20sync';
 
@@ -24,7 +24,7 @@
     return r.json();
   });
 
-  const pick = s => { const o = {}; SHARED.forEach(k => { o[k] = s[k]; }); o.stars = s.stars || 0; o.starsBy = s.starsBy || {}; o.best = s.best || {}; o.bestT = s.bestT || {}; o.reset = s.reset || {}; return o; };
+  const pick = s => { const o = {}; SHARED.forEach(k => { o[k] = s[k]; }); o.stars = s.stars || 0; o.starsBy = s.starsBy || {}; o.best = s.best || {}; o.bestT = s.bestT || {}; o.reset = s.reset || {}; o.lessonRev = s.lessonRev || {}; return o; };
   const total = by => Object.values(by || {}).reduce((a, n) => a + (n || 0), 0);
   // Stars are counted per device; each device only ever raises its own counter, so merging is a per-device max.
   // That way a failed upload or a repeated sync can never lose or double-count stars.
@@ -43,10 +43,21 @@
     // A lesson reset on either device wins over any score taken before it; scores taken after it still count.
     const reset = Object.assign({}, R.reset);
     for (const [k, t] of Object.entries(L.reset || {})) reset[k] = Math.max(reset[k] || 0, t || 0);
+    const lessonRev = Object.assign({}, R.lessonRev);
+    const outdatedL = new Set(), outdatedR = new Set();
+    const leftRev = L.lessonRev || {}, rightRev = R.lessonRev || {};
+    for (const k of new Set([...Object.keys(leftRev), ...Object.keys(rightRev)])) {
+      const lv = leftRev[k], rv = rightRev[k];
+      if (lv != null && rv != null && lv !== rv) {
+        if (lv < rv) outdatedL.add(k); else outdatedR.add(k);
+      }
+      if (lv != null || rv != null) lessonRev[k] = Math.max(Number(lv) || 0, Number(rv) || 0);
+    }
     const best = {}, bestT = {};
     for (const k of new Set([...Object.keys(L.best || {}), ...Object.keys(R.best || {})])) {
       for (const S of [L, R]) {
         const v = (S.best || {})[k], t = (S.bestT || {})[k] || 0;
+        if ((S === L && outdatedL.has(k)) || (S === R && outdatedR.has(k))) continue;
         if (v == null || (reset[k] != null && t <= reset[k])) continue;
         best[k] = best[k] == null ? v : Math.max(best[k], v);
         bestT[k] = Math.max(bestT[k] || 0, t);
@@ -78,7 +89,7 @@
     for (let d = lastDay; d && days.has(d); d = dayBefore(d)) run++;
     const streak = Math.max(run, L.lastDay === lastDay ? L.streak || 0 : 0, R.lastDay === lastDay ? R.streak || 0 : 0);
 
-    return { epoch: le, stars, starsBy, best, bestT, reset, plan, planT, streak, lastDay, log, starsBase: stars };
+    return { epoch: le, stars, starsBy, best, bestT, reset, lessonRev, plan, planT, streak, lastDay, log, starsBase: stars };
   }
 
   async function findGist() {
@@ -92,7 +103,7 @@
   }
 
   const saveLocal = A.save;
-  const QUIET = /\/(quiz|express|hop|match|build|daily)|^#\/daily/;
+  const QUIET = /\/(quiz|express|hop|match|build|sprint|daily)|^#\/daily/;
   let busy = false, again = false, timer = 0;
 
   async function syncNow() {
@@ -148,8 +159,12 @@
   A.newEpoch = () => { A.state.epoch = Date.now(); A.state.starsBy = {}; A.state.starsBase = 0; };
   A.resetProgress = () => {
     Object.assign(A.state, { stars: 0, starsBy: {}, best: {}, bestT: {}, reset: {}, plan: {}, planT: {}, streak: 0, lastDay: '', log: [] });
-    A.newEpoch(); saveLocal();
-    if (token()) syncNow().finally(() => location.reload()); else location.reload();
+    A.newEpoch();
+    saveLocal();
+    A.drawStats();
+    A.render();
+    A.toast('All progress reset on this device');
+    if (token()) syncNow();
   };
 
   sync.label = () => ({

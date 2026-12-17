@@ -5,8 +5,8 @@
   A.go = p => { location.hash = '#/' + p; };
 
   /* ---------- nav ---------- */
-  const NAV = [['home', '⌂', 'Map'], ['math', 'M', 'Maths'], ['kn', 'ಕ', 'ಕನ್ನಡ'], ['hi', 'क', 'हिन्दी'], ['parent', '◉', 'Parents']];
-  document.getElementById('nav').append(...NAV.map(([r, b, t]) => h('a', { href: `#/${r}`, 'data-r': r, class: 'pill-' + r }, h('i', { 'aria-hidden': 'true' }, b), h('span', {}, t))));
+  const NAV = [['home', '⌂', 'Map'], ['math', 'M', 'Maths'], ['science', 'S', 'Science'], ['kn', 'ಕ', 'ಕನ್ನಡ'], ['english', 'E', 'English'], ['hi', 'क', 'हिन्दी'], ['gk', 'G', 'GK'], ['evs', 'EV', 'EVS'], ['parent', '◉', 'Parents']];
+  document.getElementById('nav').append(...NAV.map(([r, b, t]) => h('a', { href: `#/${r}`, 'data-r': r, class: 'pill-' + r + (b.length > 1 ? ' two' : ''), title: r === 'home' || r === 'parent' ? null : t }, h('i', { 'aria-hidden': 'true' }, b), h('span', {}, t))));
   document.getElementById('soundBtn').addEventListener('click', () => { A.state.sound = !A.state.sound; A.save(); A.drawStats(); });
 
   /* ---------- full screen (remembered per device; browsers only allow entering it from a tap) ---------- */
@@ -45,13 +45,29 @@
   const LINE = {
     math: { name: 'Maths', bullet: 'M', color: '#ff4b5c' },
     kn: { name: 'Kannada', bullet: 'ಕ', color: '#ffb020' },
-    hi: { name: 'Hindi', bullet: 'क', color: '#1fc58e' }
+    hi: { name: 'Hindi', bullet: 'क', color: '#1fc58e' },
+    science: { name: 'Science', bullet: 'S', color: '#3b82f6' },
+    gk: { name: 'General Knowledge', bullet: 'G', color: '#b78af5' },
+    english: { name: 'English', bullet: 'E', color: '#32b9b0' },
+    evs: { name: 'Social Studies / EVS', bullet: 'EV', color: '#ee9842' }
   };
+  const CORE = ['math', 'kn', 'hi'], TRACKS = [...CORE, ...A.subjectKeys4];
+  const MAP_ORDER = ['math', 'science', 'kn', 'english', 'hi', 'gk', 'evs'];
+  const SHORT = { math: 'Maths', science: 'Science', kn: 'Kannada', english: 'English', hi: 'Hindi', gk: 'GK', evs: 'EVS' };
+  // Increment only the affected key when its lesson material or quiz changes.
+  const CONTENT_REVISIONS = {};
   /* g = 3 or 4 picks a grade; leave it out for the grade chosen on that line */
   const stationsOf = (k, g) => k === 'math'
     ? (g ? (g === 4 ? A.math4Topics || [] : A.mathTopics) : A.mathList()).map(t => ({ key: 'math-' + t.id, title: t.title, short: t.short, href: `#/math/${t.id}`, quiz: `#/math/${t.id}/quiz`, icon: t.icon }))
-    : A.langStations(k, g || A.grade(k)).map(s => ({ key: s.key, title: s.title, short: s.short || s.title, local: s.local, href: s.href, quiz: `#/${k}/quiz/${s.quiz}` }));
-  const allStations = () => Object.fromEntries(['math', 'kn', 'hi'].flatMap(k => [3, 4].flatMap(g => stationsOf(k, g).map(s => [s.key, { ...s, line: k }]))));
+    : CORE.includes(k) ? A.langStations(k, g || A.grade(k)).map(s => ({ key: s.key, title: s.title, short: s.short || s.title, local: s.local, href: s.href, quiz: `#/${k}/quiz/${s.quiz}` }))
+      : A.subjectStations4(k, g);
+  const allStations = () => Object.fromEntries([
+    ...TRACKS.flatMap(k => [3, 4].flatMap(g => stationsOf(k, g).map(s => [s.key, { ...s, line: k }])))
+  ]);
+  const changedLessons = A.applyLessonRevisions(Object.fromEntries(
+    Object.keys(allStations()).map(key => [key, CONTENT_REVISIONS[key] || 1])
+  ));
+  if (changedLessons.length) A.toast(`${changedLessons.length} updated lesson${changedLessons.length === 1 ? '' : 's'} ready to practise again.`);
   const nextOf = st => st.find(s => A.status(s.key) !== 'done') || st[st.length - 1];
   const doneToday = s => A.state.log.some(e => e.key === 'daily-' + s && A.dayStr(new Date(e.t)) === A.dayStr(new Date()));
 
@@ -73,26 +89,33 @@
   const cloud = (x, y, s, dur, delay) => svg('g', { class: 'cloud', style: `animation-duration:${dur}s;animation-delay:${delay}s` },
     svg('g', { transform: `translate(${x} ${y}) scale(${s})` },
       svg('path', { d: 'M0 20 Q0 4 16 6 Q22 -8 40 -2 Q56 -10 64 6 Q80 6 78 20 Z' })));
+  const clsName = k => k === 'kn' && A.grade(k) === 3 ? 'Beginner' : 'Class ' + A.grade(k);
+  const SHORT_NAME = { math: 'Maths', kn: 'Kannada', hi: 'Hindi', science: 'Science', gk: 'GK', english: 'English', evs: 'EVS' };
+  /* rough width of a label chip; good enough for Lexend at 13.5px */
+  const chipW = t => Math.round([...t].reduce((w, c) => w + (/[\u0900-\u0DFF]/.test(c) ? 11 : /[A-Z]/.test(c) ? 10.4 : 8.7), 0) + 24);
   const transitMap = () => {
-    const Y = { math: 110, kn: 260, hi: 410 }, X0 = 90, X1 = 1110, A0 = 250, A1 = 950;
+    const W = 1500, LANE = 100, TOP = 30;
+    const Y = Object.fromEntries(MAP_ORDER.map((k, i) => [k, TOP + i * LANE]));
+    const X0 = 70, X1 = W - 70, FAN = 140, BX = 252, S0 = 330, S1 = W - 182;
+    const MID = TOP + (MAP_ORDER.length - 1) * LANE / 2, BOTTOM = TOP + (MAP_ORDER.length - 1) * LANE;
     const g = svg('g');
-    const path = k => k === 'kn' ? `M${X0} 260 H${X1}` : `M${X0} 260 L${X0 + 150} ${Y[k]} H${X1 - 150} L${X1} 260`;
-    /* night sky: stars, a moon and drifting clouds */
+    const path = k => `M${X0} ${MID} L${X0 + FAN} ${Y[k]} H${X1 - FAN} L${X1} ${MID}`;
+    /* deep-space sky: stars, a moon and drifting clouds */
     const sky = svg('g', { class: 'sky', 'aria-hidden': 'true' });
     let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    for (let i = 0; i < 70; i++) {
-      const x = rnd() * 1200, y = -125 + rnd() * 590, r = .7 + rnd() * 1.6;
+    for (let i = 0; i < 80; i++) {
+      const x = rnd() * W, y = -90 + rnd() * (BOTTOM + 200), r = .7 + rnd() * 1.6;
       sky.append(svg('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), class: 'twinkle', style: `animation-delay:${(rnd() * 5).toFixed(2)}s;animation-duration:${(2.5 + rnd() * 3).toFixed(2)}s` }));
     }
-    [[150, -95, 7], [1040, 40, 6], [470, 470 - 10, 5], [760, -110, 5]].forEach(([x, y, r], i) =>
+    [[150, -60, 7], [W - 220, -20, 6], [W / 2, BOTTOM + 60, 5], [W * .62, -70, 5]].forEach(([x, y, r], i) =>
       sky.append(svg('path', { d: starPath(x, y, r, r * .4), class: 'sparkle', style: `animation-delay:${i * .9}s` })));
-    sky.append(svg('g', { class: 'moon' }, svg('circle', { cx: 1150, cy: -88, r: 26, class: 'glow' }), svg('circle', { cx: 1150, cy: -88, r: 19 }), svg('circle', { cx: 1160, cy: -95, r: 16, class: 'bite' })));
-    sky.append(cloud(-120, -110, 1, 70, -10), cloud(-120, -40, .75, 95, -60), cloud(-120, 175, .6, 120, -30));
+    sky.append(svg('g', { class: 'moon' }, svg('circle', { cx: W - 60, cy: -50, r: 28, class: 'glow' }), svg('circle', { cx: W - 60, cy: -50, r: 19 }), svg('circle', { cx: W - 50, cy: -57, r: 16, class: 'bite' })));
+    sky.append(cloud(-120, -75, 1, 90, -10), cloud(-120, -30, .75, 110, -60), cloud(-120, MID - 20, .6, 140, -30), cloud(-120, BOTTOM + 30, .65, 125, -80));
     g.append(sky);
 
-    /* how far Anvitha has flown: share of this grade's stations that are mastered */
-    const all = ['math', 'kn', 'hi'].flatMap(k => stationsOf(k)), lit = all.filter(s => A.status(s.key) === 'done').length, frac = all.length ? lit / all.length : 0;
-    const P = [[X0, 226], [X0, -150], [X1, -150], [X1, 226]];
+    /* how far Anvitha has flown: share of the chosen classes' stations that are mastered */
+    const all = TRACKS.flatMap(k => stationsOf(k)), lit = all.filter(s => A.status(s.key) === 'done').length, frac = all.length ? lit / all.length : 0;
+    const P = [[X0, MID - 34], [X0, -150], [X1, -150], [X1, MID - 34]];
     const bez = (t, p = P) => { const u = 1 - t; return [0, 1].map(j => u * u * u * p[0][j] + 3 * u * u * t * p[1][j] + 3 * u * t * t * p[2][j] + t * t * t * p[3][j]); };
     const tPlane = .05 + frac * .9;
     const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -101,38 +124,59 @@
     const ahead = bez(Math.min(1, tPlane + .01)), ang = Math.atan2(ahead[1] - done3[1], ahead[0] - done3[0]) * 180 / Math.PI;
     g.append(svg('path', { d: `M${P[0]} C${P[1]} ${P[2]} ${P[3]}`, class: 'flight' }), svg('path', { d: flown, class: 'flown' }));
 
-    const here = [];
-    for (const k of ['hi', 'kn', 'math']) {
-      const L = LINE[k], st = stationsOf(k), y = Y[k], nx = nextOf(st);
-      g.append(svg('path', { d: path(k), class: 'track', stroke: L.color }), svg('path', { d: path(k), class: 'rail' }));
-      g.append(svg('g', { class: 'lbullet', transform: `translate(${A0 - 40} ${y})` }, svg('circle', { r: 19, fill: L.color }), svg('text', { y: 7, 'text-anchor': 'middle' }, L.bullet)));
-      const first = A0 + 20, step = (A1 - first) / Math.max(1, st.length - 1);
+    /* tracks first, so every label and badge sits on top of every line */
+    const tracks = svg('g', { class: 'tracks' }), top = svg('g');
+    g.append(tracks, top);
+    const here = [], groups = {};
+    for (const k of MAP_ORDER) {
+      const L = LINE[k], st = stationsOf(k), y = Y[k], nx = nextOf(st), cls = A.grade(k);
+      const tg = svg('g', { class: 'ln' }), sg = svg('g', { class: 'ln', style: `--c:${L.color}` });
+      groups[k] = [tg, sg];
+      tracks.append(tg); top.append(sg);
+      tg.append(svg('path', { d: path(k), class: 'glowtrack', stroke: L.color }), svg('path', { d: path(k), class: 'track', stroke: L.color }), svg('path', { d: path(k), class: 'rail' }));
+      const nm = `${SHORT_NAME[k]} · ${clsName(k)}`, nw = chipW(nm) - 4;
+      sg.append(svg('a', { href: `#/${k}`, class: 'lbullet', style: `transform-origin:${BX}px ${y}px`, 'aria-label': `Open the whole ${L.name} line, Class ${cls}` },
+        svg('title', {}, `Open the ${L.name} line`),
+        svg('circle', { cx: BX, cy: y, r: 31, class: 'hit' }),
+        svg('circle', { cx: BX, cy: y, r: 27, class: 'halo', fill: L.color }),
+        svg('circle', { cx: BX, cy: y, r: 22, fill: L.color, class: 'disc' }),
+        svg('text', { x: BX, y: y + 7.5, 'text-anchor': 'middle', class: 'btxt' + (L.bullet.length > 1 ? ' two' : '') }, L.bullet),
+        svg('rect', { x: BX - nw / 2, y: y + 30, width: nw, height: 22, rx: 11, class: 'ntag', fill: L.color }),
+        svg('text', { x: BX, y: y + 45.5, 'text-anchor': 'middle', class: 'ntxt' }, nm)));
+      const step = (S1 - S0) / Math.max(1, st.length - 1);
       st.forEach((s, i) => {
-        const x = first + i * step, status = A.status(s.key), up = i % 2 === 0;
-        g.append(svg('a', { href: s.href, class: 'stn ' + status, 'aria-label': `${L.name}: ${s.title}, ${status === 'done' ? 'mastered' : status === 'tried' ? 'practising' : 'not visited'}` },
+        const x = S0 + i * step, status = A.status(s.key), up = i % 2 === 0, w = chipW(s.short), ly = up ? y - 29 : y + 39;
+        sg.append(svg('a', { href: s.href, class: 'stn ' + status, style: `transform-origin:${x}px ${y}px`, 'aria-label': `${L.name}: ${s.title}, ${status === 'done' ? 'mastered' : status === 'tried' ? 'practising' : 'not visited'}` },
           svg('title', {}, s.title),
           svg('circle', { cx: x, cy: y, r: 22, class: 'hit' }),
+          svg('rect', { x: x - w / 2, y: ly - 17, width: w, height: 24, rx: 12, class: 'chip' }),
           status === 'done'
             ? svg('path', { d: starPath(x, y, 15, 7), class: 'gold', style: `animation-delay:${(i * .37) % 3}s` })
             : svg('circle', { cx: x, cy: y, r: 10, class: 'ring', stroke: L.color }),
           status === 'tried' ? svg('path', { d: `M${x} ${y - 6} A6 6 0 0 0 ${x} ${y + 6} Z`, fill: L.color }) : null,
-          svg('text', { x, y: up ? y - 24 : y + 35, 'text-anchor': 'middle', class: 'lbl' }, s.short)));
+          svg('text', { x, y: ly + .5, 'text-anchor': 'middle', class: 'lbl' }, s.short)));
         if (s === nx) here.push([x, y, L.color, k]);
       });
     }
-    here.forEach(([x, y, c], i) => g.append(
+    /* pointing at a line lifts it: thicker track, bigger stations, the other lines fade back */
+    const hot = k => { g.classList.toggle('hashot', !!k); for (const [kk, pair] of Object.entries(groups)) pair.forEach(el => el.classList.toggle('hot', kk === k)); };
+    for (const [k, pair] of Object.entries(groups)) {
+      pair.forEach(el => { el.addEventListener('pointerenter', () => hot(k)); el.addEventListener('pointerleave', () => hot(null)); });
+      pair[1].addEventListener('focusin', () => hot(k)); pair[1].addEventListener('focusout', () => hot(null));
+    }
+    here.forEach(([x, y, c, k], i) => groups[k][1].append(
       svg('g', { class: 'here', 'aria-hidden': 'true' }, svg('circle', { cx: x, cy: y, r: 24, stroke: c, class: 'pulse' })),
       engine(x, y + 3, c, i)));
 
     const term = (x, name, sub, emoji, ex) => svg('g', { class: 'term' },
-      svg('circle', { cx: x, cy: 260, r: 30 }), svg('circle', { cx: x, cy: 260, r: 14, class: 'core' }),
-      svg('text', { x: ex, y: 222, 'text-anchor': 'middle', class: 'temoji' }, emoji),
-      svg('text', { x, y: 318, 'text-anchor': 'middle', class: 'tname' }, name), svg('text', { x, y: 340, 'text-anchor': 'middle', class: 'tsub' }, sub));
-    g.append(term(X0, 'Forlì', 'since 2023', '🍕', X0 - 52), term(X1, 'Bengaluru', 'home · April 2027', '🐘', X1 + 52));
+      svg('circle', { cx: x, cy: MID, r: 30 }), svg('circle', { cx: x, cy: MID, r: 14, class: 'core' }),
+      svg('text', { x: ex, y: MID - 38, 'text-anchor': 'middle', class: 'temoji' }, emoji),
+      svg('text', { x, y: MID + 58, 'text-anchor': 'middle', class: 'tname' }, name), svg('text', { x, y: MID + 80, 'text-anchor': 'middle', class: 'tsub' }, sub));
+    top.append(term(X0, 'Forlì', 'since 2023', '🍕', X0 - 48), term(X1, 'Bengaluru', 'home · April 2027', '🐘', X1 + 48));
 
     /* the plane, with Anvitha as the pilot */
     const pid = 'pilot' + Math.random().toString(36).slice(2, 7);
-    g.append(svg('defs', {}, svg('clipPath', { id: pid }, svg('circle', { cx: 0, cy: 0, r: 19 }))),
+    top.append(svg('defs', {}, svg('clipPath', { id: pid }, svg('circle', { cx: 0, cy: 0, r: 19 }))),
       svg('g', { class: 'plane', transform: `translate(${done3[0].toFixed(1)} ${done3[1].toFixed(1)})`, 'aria-hidden': 'true' },
         svg('g', { class: 'hover' },
           svg('g', { transform: `rotate(${ang.toFixed(1)})` },
@@ -144,17 +188,33 @@
             svg('circle', { r: 23, class: 'halo' }),
             svg('image', { href: 'assets/anvitha.jpg', x: -19, y: -19, width: 38, height: 38, 'clip-path': `url(#${pid})`, preserveAspectRatio: 'xMidYMid slice' })))));
 
-    const map = svg('svg', { viewBox: '0 -135 1200 605', class: 'tmap', role: 'group', 'aria-label': `Line map of every station from Forlì to Bengaluru. Anvitha has flown ${Math.round(frac * 100)}% of the way.` }, g);
+    const vbTop = -105, vbH = BOTTOM + 70 - vbTop;
+    const map = svg('svg', { viewBox: `0 ${vbTop} ${W} ${vbH}`, class: 'tmap', role: 'group', 'aria-label': `Line map of every station from Forlì to Bengaluru. Anvitha has flown ${Math.round(frac * 100)}% of the way.` }, g);
     const wrap = h('div', { class: 'mapscroll' }, map);
-    requestAnimationFrame(() => { const f = here.find(x => x[3] === 'math'); if (f && wrap.scrollWidth > wrap.clientWidth) wrap.scrollLeft = Math.max(0, f[0] / 1200 * wrap.scrollWidth - wrap.clientWidth / 2); });
+    requestAnimationFrame(() => { const f = here.find(x => x[3] === 'math'); if (f && wrap.scrollWidth > wrap.clientWidth) wrap.scrollLeft = Math.max(0, f[0] / W * wrap.scrollWidth - wrap.clientWidth / 2); });
     wrap.flight = Math.round(frac * 100);
     return wrap;
   };
+  /* the same seven lines as big tappable tickets above the map, with both classes side by side */
+  const lineKey = () => h('nav', { class: 'linekey', 'aria-label': 'Open a line' }, MAP_ORDER.map(k => {
+    const cur = A.grade(k);
+    return h('div', { class: 'lk ' + k },
+      h('a', { class: 'lkhead', href: `#/${k}`, 'aria-label': `Open ${LINE[k].name}, ${clsName(k)}` },
+        h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet),
+        h('b', {}, SHORT_NAME[k])),
+      h('div', { class: 'lkcls' }, [3, 4].map(g => {
+        const st = stationsOf(k, g), lit = st.filter(s => A.status(s.key) === 'done').length;
+        const name = k === 'kn' && g === 3 ? 'Beginner' : 'Class ' + g;
+        return h('a', { class: 'lkc' + (g === cur ? ' on' : ''), href: `#/${k}`, 'aria-current': g === cur ? 'true' : null, 'aria-label': `${LINE[k].name} ${name}: ${lit} of ${st.length} mastered`,
+          onclick: () => { if (A.grade(k) !== g) { A.state.grade[k] = g; A.save(); } } },
+          h('span', {}, name), h('small', {}, `${lit}/${st.length} ★`));
+      })));
+  }));
 
   /* ---------- home ---------- */
   A.routes.home = root => {
     const hr = new Date().getHours(), days = A.daysTo();
-    const lines = ['math', 'kn', 'hi'].map(k => {
+    const lines = TRACKS.map(k => {
       const st = stationsOf(k), nx = nextOf(st), lit = st.filter(s => A.status(s.key) === 'done').length;
       return h('article', { class: 'board ' + k },
         h('header', {}, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), h('b', {}, `${LINE[k].name} line`), h('small', {}, `${lit} of ${st.length} lit`)),
@@ -162,36 +222,47 @@
         h('p', { class: 'nextname' }, h('small', {}, 'Next stop'), h('strong', {}, nx.title), nx.local ? h('span', { class: 'local' }, nx.local) : null),
         h('div', { class: 'row' }, h('a', { class: 'btn sm', href: nx.href }, 'Learn'), h('a', { class: 'btn alt sm', href: nx.quiz }, 'Quiz ▶'), h('a', { class: 'link', href: `#/${k}` }, 'Whole line →')));
     });
-    const game = (href, em, t, s) => h('a', { class: 'gamelink', href }, h('span', {}, em), h('b', {}, t), h('small', {}, s));
+    const game = (href, em, t, s, k) => h('a', { class: 'gamelink ' + k, href }, h('span', {}, em), h('b', {}, t), h('small', {}, s));
     const map = transitMap();
     root.append(
       h('section', { class: 'hello' },
         h('div', { class: 'hello-copy' }, h('h1', {}, `${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}, Anvitha`),
-          h('p', { class: 'lead' }, 'Three lines go home to Bengaluru. Every quiz you pass lights a station. Which one shall we ride today?')),
+          h('p', { class: 'lead' }, 'Seven lines go home to Bengaluru. Every quiz you pass lights a station. Which one shall we ride today?')),
         h('img', { class: 'hello-photo', src: 'assets/anvitha.jpg', alt: 'Anvitha', width: '128', height: '128', decoding: 'async' }),
         h('div', { class: 'countdown', role: 'img', 'aria-label': `${days} days until April 2027` }, h('b', {}, days), h('span', {}, 'days to', h('br'), 'Bengaluru'))),
-      h('section', { class: 'mapboard' }, map,
+      h('section', { class: 'mapboard' }, lineKey(), map,
         h('ul', { class: 'legend' },
           h('li', {}, h('i', { class: 'k new' }), 'Not visited'), h('li', {}, h('i', { class: 'k tried' }), 'Practising'),
           h('li', {}, h('i', { class: 'k done' }, '★'), 'Mastered (8+ out of 10)'), h('li', {}, h('i', { class: 'k train' }, '🚂'), 'Next stop'),
           h('li', { class: 'flightnote' }, h('i', { class: 'k train' }, '✈️'), `Anvitha has flown ${map.flight}% of the way home`),
-          h('li', { class: 'hint' }, 'Tap any station to go there'))),
+          h('li', { class: 'hint' }, 'Tap a station, or a line badge to open the whole line'))),
       h('section', { class: 'boards' }, lines),
-      h('section', { class: 'twocol' },
-        h('div', { class: 'panel' }, h('h2', {}, '⚡ Today’s 5-minute tickets'), h('p', { class: 'sub' }, 'Five quick questions per line. Do one a day to keep the 🔥 streak.'),
-          h('div', { class: 'tickets' }, ['math', 'kn', 'hi'].map(k => h('a', { class: 'tstub ' + k + (doneToday(k) ? ' used' : ''), href: `#/daily/${k}` },
-            h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), h('b', {}, LINE[k].name), h('small', {}, doneToday(k) ? 'Done today ✓' : '5 questions'))))),
+      h('section', { class: 'twocol homeplay' },
+        h('div', { class: 'panel' }, h('h2', {}, '⚡ Today’s 5-minute tickets'), h('p', { class: 'sub' }, 'Five quick questions on every line, from the stations she has reached. Do one a day to keep the 🔥 streak.'),
+          h('div', { class: 'tickets' }, MAP_ORDER.map(k => h('a', { class: 'tstub ' + k + (doneToday(k) ? ' used' : ''), href: `#/daily/${k}` },
+            h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), h('b', {}, SHORT[k]), h('small', {}, doneToday(k) ? 'Done ✓' : '5 questions'))))),
         h('div', { class: 'panel' }, h('h2', {}, '🎮 Play'),
           h('div', { class: 'games' },
-            game('#/math/express', '🚂', 'Tables Express', 'Maths · 60-second race'),
-            game('#/math/hop', '🐸', 'Number-line hop', 'Maths · add and take away'),
-            game('#/kn/match', '🃏', 'Memory match', 'ಕನ್ನಡ · picture and word'),
-            game('#/hi/build', '🧱', 'Word builder', 'हिन्दी · letter tiles')))));
+            game('#/math/express', '🚂', 'Tables Express', 'Maths · 60-second race', 'math'),
+            game('#/math/hop', '🐸', 'Number-line hop', 'Maths · add and take away', 'math'),
+            game('#/kn/match', '🃏', 'Memory match', 'ಕನ್ನಡ · picture and word', 'kn'),
+            game('#/hi/build', '🧱', 'Word builder', 'हिन्दी · letter tiles', 'hi'),
+            game('#/science/sprint', '🔬', 'Science sprint', 'Science · 60-second quick-fire', 'science'),
+            game('#/english/sprint', '📖', 'English sprint', 'English · 60-second quick-fire', 'english'),
+            game('#/gk/sprint', '🌏', 'GK sprint', 'General Knowledge · quick-fire', 'gk'),
+            game('#/evs/sprint', '🏙️', 'EVS sprint', 'Social Studies · quick-fire', 'evs')))));
+  };
+
+  A.routes.more = root => {
+    root.append(
+      h('h1', {}, 'More subjects'),
+      h('p', { class: 'lead' }, 'Four more lines for Class 3 and Class 4: Science, General Knowledge, English and Social Studies / EVS. Open a line to pick its class, then follow the next stop.'),
+      h('div', { class: 'more-subjects' }, A.subjectKeys4.map(k => A.subjectCard4(k))));
   };
 
   A.routes.daily = (root, p) => {
-    const s = ['math', 'kn', 'hi'].includes(p[0]) ? p[0] : 'math';
-    const gen = s === 'math' ? A.mathGen : A.langMixed(s);
+    const s = MAP_ORDER.includes(p[0]) ? p[0] : 'math';
+    const gen = s === 'math' ? A.mathGen : CORE.includes(s) ? A.langMixed(s) : A.subjectDailyGen(s);
     document.body.dataset.line = s;
     A.runQuiz(root, { title: `⚡ Daily ticket · ${LINE[s].name}`, key: 'daily-' + s, count: 5, gen, onExit: () => A.go('home') });
   };
@@ -215,6 +286,24 @@
     ['Data: tally marks & pictographs · patterns', 'Read a story (2 passages) and answer', 'अपठित गद्यांश (2 passages)'],
     ['Word problems (all four operations) + worksheets', 'Read the other 2 passages · write about a picture', 'The other 2 passages · चित्र वर्णन'],
     ['Mock test & weak stations', 'Revision of weak stations', 'Revision of weak stations']
+  ];
+  const EXTRA_PLAN = [
+    ['Plants: roots, stems and leaves', 'India, Karnataka and Bengaluru', 'Read a short passage for clues', 'Draw a neighbourhood map'],
+    ['Animal homes and adaptations', 'Continents and oceans', 'Synonyms and context clues', 'Community helpers and services'],
+    ['Body organs and healthy habits', 'Compass directions and map keys', 'Nouns, verbs and adjectives', 'Landforms and water bodies'],
+    ['Food sources and varied meals', 'Traditions and heritage', 'Capitals and punctuation', 'India: country, state and city'],
+    ['Materials and simple forces', 'Nature observation and food chains', 'Past, present and future verbs', 'Photographs and timelines'],
+    ['Water cycle and conservation', 'Tools and inventions', 'Plan a five-sentence paragraph', 'Save water and reduce waste'],
+    ['Review: label a plant and explain', 'Review: map facts about India', 'Review: read and retell', 'Review: map a familiar route'],
+    ['Mini project: plant observation diary', 'Mini project: a world map journey', 'Mini project: favourite-book talk', 'Mini project: local place poster'],
+    ['Compare two animal habitats', 'Karnataka places and culture quiz', 'Word meanings from a story', 'Interview a community helper'],
+    ['Draw and label a healthy body', 'Map symbols and directions quiz', 'Edit capitals and punctuation', 'Make a then-and-now timeline'],
+    ['Sort materials and record results', 'Nature detective observation', 'Write a clear sequence', 'Spot natural resources at home'],
+    ['Explain evaporation and condensation', 'Inventor: problem, test, improve', 'Describe a place with details', 'Plan a water-saving action'],
+    ['Science picture quiz: plants and food', 'India and world map recap', 'Parts of speech recap', 'Land and water recap'],
+    ['Science picture quiz: body and water', 'Traditions and heritage recap', 'Reading comprehension recap', 'Community and civic care recap'],
+    ['Choose a science question to investigate', 'Share one new fact and its source', 'Write and revise a short paragraph', 'Share an environment-care idea'],
+    ['Celebrate: teach back a science idea', 'Celebrate: lead a map quiz', 'Celebrate: read aloud together', 'Celebrate: present a local-place map']
   ];
 
   /* [chapter, what it covers, site station keys, how to teach] */
@@ -318,6 +407,38 @@
       ['ಓದಿ ಉತ್ತರಿಸಿ · Reading', 'Original passages with factual comprehension questions', ['kn-c4knread'], 'Ask her to point to the sentence that supports each answer.'],
       ['ಅನುಚ್ಛೇದ ಬರವಣಿಗೆ · Paragraph writing', 'Plan and write 5–6 sentences on a familiar topic', ['kn-c4knwriting'], 'Let her tell the ideas first, then write and review spelling together.'],
       ['ಕವಿತೆ · Poetry & expression', 'Read a short original verse and discuss images and meaning', ['kn-c4knpoem'], 'Read aloud together, then invite her to add a line of her own.']
+    ],
+    science: [
+      ['Plants and their parts', 'Roots absorb water and hold plants; stems support and carry water; leaves use sunlight, air and water to make food; flowers and seeds support reproduction', ['science-plants'], 'Draw a familiar plant and label its parts. Ask what might change if one part is damaged.'],
+      ['Animals and habitats', 'Habitats, basic adaptations, food needs and herbivore/carnivore/omnivore groups', ['science-animals'], 'Choose a local or familiar animal and connect one body feature to its habitat.'],
+      ['Our body and health', 'Major organs and their basic functions, breathing, pulse, hygiene, sleep and physical activity', ['science-body'], 'After gentle movement, compare pulse before and after resting. Stop if she feels uncomfortable.'],
+      ['Food and nutrition', 'Food sources, varied meals, energy, growth, health, clean water and safe food habits', ['science-food'], 'Plan a colourful meal and name foods from different sources.'],
+      ['Materials, light and forces', 'Everyday material properties, pushes and pulls, light and reflection, magnetic attraction', ['science-materials'], 'Sort safe household objects by material, then test them with a fridge magnet.'],
+      ['Water and weather', 'Evaporation, condensation, rainfall, water movement and conservation', ['science-water'], 'Observe water drops on a cold glass and discuss how they formed.']
+    ],
+    gk: [
+      ['India and Karnataka', 'India’s capital, Karnataka’s capital, states, languages, symbols and regional diversity', ['gk-india'], 'Find Bengaluru and Karnataka on a map and share a family fact about the region.'],
+      ['Our world', 'Continents, oceans, Earth and the use of globes and maps', ['gk-world'], 'Trace a route from Italy to India on a globe or map.'],
+      ['Maps and directions', 'Compass directions, map symbols, map keys and simple routes', ['gk-maps'], 'Draw a route around the home with a title, key and direction arrow.'],
+      ['People, places and traditions', 'Cultural heritage, landmarks, stories, regional traditions and respectful curiosity', ['gk-culture'], 'Ask an elder about a tradition or story and record where it comes from.'],
+      ['Nature detectives', 'Observation, living things, simple food chains and habitat care', ['gk-nature'], 'Observe a nearby green space and list living things and how they may connect.'],
+      ['Inventions and discoveries', 'Tools and inventions, observation, testing ideas and improving designs', ['gk-inventions'], 'Sketch a small invention for an everyday problem and describe how to test it.']
+    ],
+    english: [
+      ['Reading for meaning', 'Read short passages, find text evidence, understand vocabulary in context and make simple inferences', ['english-reading'], 'Read a short passage twice. Ask her to point to the words that support each answer.'],
+      ['Word power', 'Synonyms, antonyms, context clues and accurate word choice', ['english-vocabulary'], 'Choose a new word from a book and use it in a sentence plus an opposite if it has one.'],
+      ['Parts of speech', 'Recognise nouns, pronouns, verbs and adjectives in familiar sentences', ['english-grammar'], 'In one sentence, circle a noun, underline the verb and mark an adjective.'],
+      ['Clear sentences', 'Sentence order, capitals for names and places, and end punctuation', ['english-sentences'], 'Write a statement, a question and an exclamation about the day.'],
+      ['Verbs and time', 'Past, present and future, subject–verb agreement and common verb forms', ['english-verbs'], 'Tell three things from yesterday, today and tomorrow; notice how the verbs change.'],
+      ['Plan a paragraph', 'Topic sentence, supporting details, sequence words, rereading and editing', ['english-writing'], 'Write five sentences about a favourite place and reread for capitals and full stops.']
+    ],
+    evs: [
+      ['Families and communities', 'Community roles, public services, inclusion and care of shared spaces', ['evs-community'], 'Sketch a neighbourhood and mark two places that help people.'],
+      ['Maps and directions', 'Simple maps, titles, symbols, directions, routes and location', ['evs-maps'], 'Draw a safe familiar route and include a map key and north arrow.'],
+      ['Land and water', 'Common landforms and water bodies and how they influence people and habitats', ['evs-landforms'], 'Find a river, hill or plain on a map and discuss how people use the area.'],
+      ['India and Karnataka', 'Country, state and city; Karnataka’s location and Bengaluru as its capital', ['evs-india'], 'Label India, Karnataka and Bengaluru on an outline map.'],
+      ['Past and heritage', 'Photographs, objects, buildings, oral histories and simple timelines', ['evs-heritage'], 'Ask a relative about one change from their childhood and make a two-event timeline.'],
+      ['Resources and environment', 'Natural resources, reduce/reuse, saving water and energy, pollution and shared care', ['evs-environment'], 'Keep a one-day tally of packaging and choose one realistic way to reduce waste.']
     ]
   };
 
@@ -333,42 +454,59 @@
     const tm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), ds = A.dayStr(d);
     return ds === A.dayStr(new Date()) ? `Today ${tm}` : ds === A.dayStr(y) ? `Yesterday ${tm}` : `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${tm}`;
   };
-  const lineOfKey = k => /^(math|game-|daily-math)/.test(k) ? 'math' : /^(kn|daily-kn)/.test(k) ? 'kn' : 'hi';
+  const lineOfKey = k => {
+    const daily = k.match(/^daily-(\w+)$/);
+    if (daily && TRACKS.includes(daily[1])) return daily[1];
+    if (/^(math|game-)/.test(k)) return 'math';
+    if (/^(kn|daily-kn)/.test(k)) return 'kn';
+    return TRACKS.find(line => k.startsWith(line + '-')) || 'hi';
+  };
 
   A.routes.parent = root => {
     const ST = allStations();
     const week = Math.floor((new Date() - START) / (7 * 864e5));
     const recent = A.state.log.filter(e => e.t >= Date.now() - 7 * 864e5);
     const days7 = new Set(recent.map(e => A.dayStr(new Date(e.t)))).size;
-    const planDone = Object.values(A.state.plan).filter(Boolean).length;
+    const corePlanDone = PLAN.reduce((n, _, i) => n + ['m', 'k', 'h'].filter(s => A.state.plan[`w${i}-${s}`]).length, 0);
+    const extraPlanDone = EXTRA_PLAN.reduce((n, _, i) => n + A.subjectKeys4.filter(k => A.state.plan[`xw${i}-${k}`]).length, 0);
 
-    const board = h('section', { class: 'depboard', 'aria-label': 'Summary' },
-      [['Days to Bengaluru', A.daysTo()],
-        ['Plan week', week < 0 ? `starts ${START.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : week > 15 ? 'finished' : `${week + 1} of 16`],
-        ['Days studied, last 7', `${days7} / 7`], ['Activities, last 7 days', recent.length],
-        ['Plan boxes ticked', `${planDone} / 48`], ['Stars · streak', `${A.state.stars} ⭐ · ${A.state.streak} 🔥`]]
-        .map(([k, v]) => h('div', {}, h('small', {}, k), h('b', {}, v))));
+    const stats = [['Days to Bengaluru', A.daysTo()],
+      ['Plan week', week < 0 ? `starts ${START.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : week > 15 ? 'finished' : `${week + 1} of 16`],
+      ['Days studied, last 7', `${days7} / 7`], ['Activities, last 7 days', recent.length],
+      ['Plans ticked · core / extra', `${corePlanDone}/48 · ${extraPlanDone}/64`], ['Stars · streak', `${A.state.stars} ⭐ · ${A.state.streak} 🔥`]];
 
-    const lineRows = ['math', 'kn', 'hi'].map(k => {
+    const lineInfo = TRACKS.map(k => {
       const st = stationsOf(k), lit = st.filter(s => A.status(s.key) === 'done').length, tried = st.filter(s => A.status(s.key) === 'tried').length;
-      const scored = st.filter(s => A.state.best[s.key] != null), avg = scored.length ? (scored.reduce((a, s) => a + A.state.best[s.key], 0) / scored.length).toFixed(1) : '–';
-      const nx = nextOf(st);
-      return h('tr', { class: k },
-        h('th', { scope: 'row' }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`, ' ', h('small', { class: 'gtag' }, k === 'kn' && A.grade(k) === 3 ? 'Beginner' : `Class ${A.grade(k)}`)),
-        h('td', {}, h('div', { class: 'meter' }, h('i', { style: `width:${lit / st.length * 100}%` })), h('small', {}, `${lit} mastered · ${tried} practising · ${st.length - lit - tried} not started`)),
-        h('td', { class: 'num' }, avg),
-        h('td', {}, h('a', { href: nx.href }, nx.title)));
+      const scored = st.filter(s => A.state.best[s.key] != null), avg = scored.length ? (scored.reduce((a, s) => a + A.state.best[s.key], 0) / scored.length).toFixed(1) : null;
+      return { k, st, lit, tried, avg, pct: lit / st.length, nx: nextOf(st) };
     });
+    const focus = lineInfo.reduce((a, b) => (b.pct < a.pct ? b : a));
+    const allIds = lineInfo.flatMap(l => l.st.map(s => s.key));
+    const lineStops = lineInfo.map(({ k, st, lit, tried, avg, nx }) =>
+      h('li', { class: `stop ${lit === st.length ? 'done' : lit || tried ? 'tried' : 'new'} ${k}${k === focus.k ? ' here' : ''}` },
+        h('a', { href: `#/${k}` },
+          h('span', { class: 'dot', 'aria-hidden': 'true' }),
+          h('span', { class: 'sname' },
+            h('b', {}, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name} `, h('span', { class: 'gtag' }, clsName(k))),
+            h('small', {}, `${lit} mastered · ${tried} practising · ${st.length - lit - tried} not started · next: ${nx.title}`),
+            h('span', { class: 'meter', role: 'img', 'aria-label': `${lit} of ${st.length} mastered` }, h('i', { style: `width:${lit / st.length * 100}%` }))),
+          k === focus.k ? h('span', { class: 'herechip' }, 'Teach next') : null,
+          h('span', { class: 'badge' + (avg ? '' : ' new') }, avg ? `avg ${avg}/10` : 'no quiz yet'))));
 
     let tab = 'math', sg = A.grade('math');
     const sylBox = h('div');
+    /* subject lines: the written Class 4 rows first, then one row per lesson not yet covered */
+    const subjRows = (k, g) => {
+      const base = g === 4 ? SYL4[k] || [] : [], covered = new Set(base.flatMap(r => r[2]));
+      return [...base, ...stationsOf(k, g).filter(s => !covered.has(s.key)).map(s => [s.title, s.lesson.covers || s.lesson.summary, [s.key], s.lesson.tip || s.lesson.activity])];
+    };
     const paintSyl = () => {
-      const g = sg;
-      const rows = g === 4 ? SYL4[tab] : SYL[tab];
+      const hasBridge = true, g = sg;
+      const rows = CORE.includes(tab) ? (g === 4 ? SYL4[tab] : SYL[tab]) : subjRows(tab, g);
       const counts = rows.reduce((a, r) => (a[statusOf(r[2])[0]]++, a), { done: 0, tried: 0, new: 0, offline: 0 });
       sylBox.replaceChildren(
-        h('div', { class: 'tabs noprint', role: 'tablist' }, ['math', 'kn', 'hi'].map(k => h('button', { role: 'tab', 'aria-selected': String(k === tab), class: (k === tab ? 'on ' : '') + k, onclick: () => { tab = k; sg = A.grade(k); paintSyl(); } }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`))),
-        h('div', { class: 'gradesw onpanel noprint', role: 'group', 'aria-label': 'Class' }, [3, 4].map(n => h('button', { class: n === g ? 'on' : '', 'aria-pressed': String(n === g), onclick: () => { sg = n; paintSyl(); } }, tab === 'kn' && n === 3 ? 'Beginner' : `Class ${n}`))),
+        h('div', { class: 'tabs noprint', role: 'tablist' }, TRACKS.map(k => h('button', { role: 'tab', 'aria-selected': String(k === tab), class: (k === tab ? 'on ' : '') + k, onclick: () => { tab = k; sg = A.grade(k); paintSyl(); } }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`))),
+        hasBridge ? h('div', { class: 'gradesw onpanel noprint', role: 'group', 'aria-label': 'Class' }, [3, 4].map(n => h('button', { class: n === g ? 'on' : '', 'aria-pressed': String(n === g), onclick: () => { sg = n; paintSyl(); } }, tab === 'kn' && n === 3 ? 'Beginner' : `Class ${n}`))) : null,
         h('p', { class: 'sylsum' }, h('span', { class: 'st done' }, `${counts.done} mastered`), h('span', { class: 'st tried' }, `${counts.tried} in progress`), h('span', { class: 'st new' }, `${counts.new} not started`), h('span', { class: 'st offline' }, `${counts.offline} teach offline`)),
         h('div', { class: 'tablewrap' }, h('table', { class: 'syl' },
           h('thead', {}, h('tr', {}, h('th', {}, 'Chapter'), h('th', {}, 'What’s in it'), h('th', {}, 'Practise here'), h('th', {}, 'Status'), h('th', {}, 'How to teach it'))),
@@ -398,6 +536,32 @@
         return row;
       }));
 
+    const extraPlanEl = h('div', { class: 'plan extra-plan' },
+      h('div', { class: 'prow phead', 'aria-hidden': 'true' }, h('div', {}, 'Week'), ...A.subjectKeys4.map(k => h('div', { class: k }, h('span', { class: 'linebullet sm' }, LINE[k].bullet), ` ${LINE[k].name}`))),
+      EXTRA_PLAN.map((w, i) => {
+        const d = new Date(START.getTime() + i * 7 * 864e5);
+        const tag = h('span', { class: 'wdone' });
+        const row = h('div', { class: 'prow' + (i === week ? ' now' : '') + (i < week ? ' past' : '') });
+        const upd = () => {
+          const n = A.subjectKeys4.filter(k => A.state.plan[`xw${i}-${k}`]).length;
+          tag.textContent = n === 4 ? '✓ done' : `${n}/4`;
+          row.classList.toggle('complete', n === 4);
+        };
+        const cb = (key, text) => h('label', { class: 'pcell ' + key },
+          h('input', { type: 'checkbox', checked: A.state.plan[`xw${i}-${key}`] ? 'checked' : false, onchange: e => {
+            const pk = `xw${i}-${key}`;
+            A.state.plan[pk] = e.target.checked;
+            (A.state.planT = A.state.planT || {})[pk] = Date.now();
+            A.save(); upd();
+          } }),
+          h('span', {}, text));
+        row.append(
+          h('div', { class: 'wk' }, h('b', {}, `Week ${i + 1}`), h('small', {}, d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })), i === week ? h('em', {}, 'this week') : null, tag),
+          ...A.subjectKeys4.map((k, j) => cb(k, w[j])));
+        upd();
+        return row;
+      }));
+
     const log = A.state.log.slice(0, 25);
     const exportData = () => {
       const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(A.state, null, 1)], { type: 'application/json' })), download: `anvitha-progress-${A.dayStr(new Date())}.json` });
@@ -411,17 +575,28 @@
     } });
 
     root.append(
-      h('header', { class: 'crhead' },
-        h('div', {}, h('h1', {}, 'Control room'), h('p', { class: 'lead' }, 'Everything you need to teach Anvitha before April: where she is, what ICSE Class 3 expects (the bridge) and what Class 4 will bring from June 2027, what to do this week, and how she has been doing.')),
-        h('div', { class: 'row noprint' }, h('button', { class: 'btn', onclick: () => print() }, '🖨️ Print report'), h('a', { class: 'btn alt', href: '#/worksheet' }, 'Worksheet maker'))),
-      board,
-      h('section', { class: 'panel' }, h('h2', {}, 'Lines at a glance'),
-        h('div', { class: 'tablewrap' }, h('table', { class: 'lines' }, h('thead', {}, h('tr', {}, h('th', {}, 'Line'), h('th', {}, 'Stations'), h('th', {}, 'Average best'), h('th', {}, 'Next stop'))), h('tbody', {}, lineRows)))),
-      h('section', { class: 'panel' }, h('h2', {}, 'ICSE syllabus map'),
-        h('p', { class: 'sub' }, 'Each chapter, what that class covers, where to practise it here, and how she is doing. "Teach offline" chapters need a notebook or the school book.'),
-        sylBox,
-        h('p', { class: 'note' }, 'CISCE gives only a suggested framework for primary classes. Each ICSE school picks its own textbooks and chapter order. Ask the Bengaluru school for the Class 4 book list as early as you can and compare it with this map.')),
-      levelPanel(),
+      A.lineHead('parent', '◉', 'Control room', 'ಪೋಷಕರು · अभिभावक', 'Everything you need to teach Anvitha before April: where she is on every line, what ICSE Class 3 expects (the bridge) and what Class 4 will bring from June 2027, what to do this week, and how she has been doing.', allIds),
+      h('div', { class: 'row noprint crbtns' }, h('button', { class: 'btn', onclick: () => print() }, '🖨️ Print report'), h('a', { class: 'btn alt', href: '#/worksheet' }, 'Worksheet maker'),
+        h('span', { class: 'foldall' },
+          h('button', { class: 'btn alt sm', onclick: () => foldAll(root, true) }, '▾ Open all'),
+          h('button', { class: 'btn alt sm', onclick: () => foldAll(root, false) }, '▸ Close all'))),
+      h('div', { class: 'split crsplit' },
+        h('section', { 'aria-labelledby': 'glance' },
+          h('h2', { id: 'glance', class: 'striptitle' }, 'Lines at a glance'),
+          h('ol', { class: 'strip lines7' }, lineStops)),
+        h('aside', { class: 'side' },
+          h('div', { class: `panel nextcard ${focus.k}` }, h('small', {}, `Teach next · ${LINE[focus.k].name}`),
+            h('h2', {}, focus.nx.icon ? `${focus.nx.icon} ${focus.nx.title}` : focus.nx.title, focus.nx.local ? h('span', { class: 'local' }, focus.nx.local) : null),
+            h('p', {}, `${clsName(focus.k)} · the line with the fewest stations lit so far.`),
+            h('div', { class: 'row' }, h('a', { class: 'btn', href: focus.nx.href }, 'Learn →'), h('a', { class: 'btn alt', href: focus.nx.quiz }, 'Quiz'))),
+          h('div', { class: 'panel' }, h('h3', {}, '📊 This week'),
+            h('dl', { class: 'pstats' }, stats.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))))),
+      h('section', { class: 'panel' }, h('h2', {}, '16-week plan'),
+        h('p', { class: 'sub' }, '14 Dec 2026 to early April 2027. Use these short core sessions as a guide; rotate subjects to keep the workload manageable. Tick a box when that part of the week is done.'),
+        planEl),
+      h('section', { class: 'panel' }, h('h2', {}, 'Class 4 extension rotation'),
+        h('p', { class: 'sub' }, 'A flexible once-a-week activity for each new subject. It complements the core plan; skip or adapt a topic to match the school’s book and your family’s schedule.'),
+        extraPlanEl),
       h('div', { class: 'twocol' },
         h('section', { class: 'panel' }, h('h2', {}, 'Needs more practice'),
           weak.length ? h('ul', { class: 'weak' }, weak.map(s => h('li', { class: s.line },
@@ -433,20 +608,17 @@
         h('section', { class: 'panel' }, h('h2', {}, 'Recent activity'),
           log.length ? h('div', { class: 'tablewrap' }, h('table', { class: 'log' }, h('tbody', {}, log.map(e => h('tr', { class: lineOfKey(e.key) },
             h('td', {}, h('i', { class: 'ldot', 'aria-hidden': 'true' })), h('td', { class: 'when' }, fmtWhen(e.t)), h('td', {}, e.title),
-            h('td', { class: 'num' }, e.key === 'game-express' ? `${e.score} stops` : e.key.endsWith('-match') ? `${e.count} flips` : `${e.score}/${e.count}`))))))
+            h('td', { class: 'num' }, (e.key === 'game-express' || e.key.endsWith('-sprint')) ? `${e.score} stops` : e.key.endsWith('-match') ? `${e.count} flips` : `${e.score}/${e.count}`))))))
             : h('p', { class: 'empty' }, 'Quizzes and games will appear here with the date, time and score.'))),
-      h('section', { class: 'panel' }, h('h2', {}, '16-week plan'),
-        h('p', { class: 'sub' }, '14 Dec 2026 to early April 2027. About 15–20 minutes per subject, 5 days a week. Tick a box when that part of the week is done.'),
-        planEl),
       h('section', { class: 'panel guide' }, h('h2', {}, 'Teaching guide'),
         h('div', { class: 'cols3' },
           h('div', {}, h('h3', {}, 'A 15-minute session'),
             h('ol', {},
-              h('li', {}, h('b', {}, '2 min warm-up: '), 'the daily 5-question ticket for that line.'),
+              h('li', {}, h('b', {}, '2 min warm-up: '), 'today’s 5-question ticket for the line you are about to teach.'),
               h('li', {}, h('b', {}, '5 min together: '), 'open the next station’s Learn screen. You explain, she taps and answers.'),
               h('li', {}, h('b', {}, '5 min alone: '), 'she rides the quiz. Read the explanation together after any wrong answer.'),
               h('li', {}, h('b', {}, '3 min on paper: '), 'copy 5 letters or solve 3 sums in a notebook. Indian exams are handwritten.')),
-            h('p', { class: 'sub' }, 'Safe to do alone: daily tickets and the four games. Weekends: one printed worksheet.')),
+            h('p', { class: 'sub' }, 'Safe to do alone: the seven daily tickets and the eight games (four sprints cover Science, English, GK and EVS). Weekends: one printed worksheet.')),
           h('div', {}, h('h3', {}, 'Reading Kannada & Hindi'),
             h('ul', {},
               h('li', {}, 'She already speaks both, which is a big head start. Teach sound first: say a word she knows (ಮನೆ, घर), then show its letters.'),
@@ -463,14 +635,48 @@
               h('li', {}, 'Metric units and day/month/year dates are the same in both countries.'),
               h('li', {}, 'Karnataka requires Kannada to be taught in its schools, ICSE included. Ask the school which level she will join and whether there is a beginner track for children arriving from abroad.'),
               h('li', {}, 'Most Bengaluru schools start the year in late May or June, so arriving in April gives a few weeks to settle in.'))))),
+      h('section', { class: 'panel' }, h('h2', {}, 'ICSE syllabus map'),
+        h('p', { class: 'sub' }, 'Each chapter, what that class covers, where to practise it here, and how she is doing. "Teach offline" chapters need a notebook or the school book.'),
+        sylBox,
+        h('p', { class: 'note' }, 'CISCE’s ',
+          h('a', { href: 'https://cisce.org/wp-content/uploads/2025/03/PrimaryCurriculum.pdf', target: '_blank', rel: 'noopener' }, 'Primary Curriculum'),
+          ' includes English, Environmental Studies, Science and Social Studies at the primary stage. Schools choose their own textbooks and chapter order, so treat these as adaptable learning themes and check the Bengaluru school’s book list. General Knowledge is enrichment, not a fixed ICSE syllabus.')),
+      levelPanel(),
       syncPanel(),
       h('section', { class: 'panel noprint' }, h('h2', {}, 'Backup file'),
-        h('p', { class: 'sub' }, 'A backup file is a copy of all progress you can keep safe. Restoring one replaces the current progress on every synced device.'),
+        h('p', { class: 'sub' }, 'Progress stays through ordinary app updates. If lesson content changes, only that lesson’s quiz score resets. Save a backup before starting over; Reset all progress clears stars, the day streak, lesson scores, activity and plan ticks. Restoring a backup replaces current progress on every synced device.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn alt', onclick: exportData }, '💾 Save backup'),
           h('label', { class: 'btn alt' }, '📂 Restore backup', importInput),
-          h('button', { class: 'btn danger', onclick: () => { if (confirm('Delete all stars, scores, activity and plan ticks on every synced device? This cannot be undone. Save a backup first if unsure.')) A.resetProgress(); } }, '🗑️ Reset all progress'))));
+          h('button', { class: 'btn danger', onclick: () => { if (confirm('Clear all stars, the day streak, lesson scores, activity and plan ticks on every synced device? This cannot be undone without a backup.')) A.resetProgress(); } }, '🗑️ Reset all progress'))));
+    makeFoldable(root);
   };
+
+  // Parent sections start minimised on every visit; ones opened stay open across re-renders until she leaves the page.
+  const openParts = new Set();
+  window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/parent')) openParts.clear(); });
+  function setFold(panel, open) {
+    panel.classList.toggle('folded', !open);
+    panel.querySelector(':scope > h2 > .fold').setAttribute('aria-expanded', String(open));
+    if (open) openParts.add(panel.dataset.part); else openParts.delete(panel.dataset.part);
+  }
+  function foldAll(root, open) { root.querySelectorAll('.panel.foldable').forEach(p => setFold(p, open)); }
+  function makeFoldable(root) {
+    root.querySelectorAll(':scope > section.panel, :scope > .twocol > section.panel').forEach((panel, i) => {
+      const head = panel.querySelector(':scope > h2');
+      if (!head) return;
+      const id = 'part-' + i;
+      const body = h('div', { class: 'pbody', id });
+      while (head.nextSibling) body.append(head.nextSibling);
+      const btn = h('button', { class: 'fold', type: 'button', 'aria-controls': id }, h('span', { class: 'ftitle' }, ...head.childNodes), h('span', { class: 'chev', 'aria-hidden': 'true' }, '▾'));
+      btn.onclick = () => setFold(panel, panel.classList.contains('folded'));
+      head.append(btn);
+      panel.append(body);
+      panel.classList.add('foldable');
+      panel.dataset.part = btn.firstChild.textContent.trim();
+      setFold(panel, openParts.has(panel.dataset.part));
+    });
+  }
 
   function levelPanel() {
     const row = (k, title, what, levels) => h('div', { class: 'lvlcard ' + k },
@@ -482,7 +688,11 @@
         row('math', 'Maths', 'Class 3 (14 stations) is the bridge: it fills gaps between the Italian terza and Indian Class 3. Class 4 (13 stations) is next year: lakhs, long division, factors, decimals, angles, area, bar graphs.',
           [['Easy', 'one class below (revision)'], ['Medium', 'core of the chosen class'], ['Hard', 'top of the chosen class, exam-style']]),
         row('hi', 'Hindi', 'Class 3 (14 stations): letters, matras, joined letters, वचन, लिंग, शब्द-भेद, short passages. Class 4 (12 stations): संज्ञा and सर्वनाम in depth, विशेषण, काल, मुहावरे, one word for many, spelling, punctuation, 51–100, longer passages.'),
-        row('kn', 'Kannada', 'Beginner track: letters, kagunita, ottu, words and short stories. Class 4 (12 stations): grammar, tenses, word endings, synonyms, spelling, numbers to 100, comprehension and paragraph writing. Ask the school about her Kannada placement and textbook.')),
+        row('kn', 'Kannada', 'Beginner track: letters, kagunita, ottu, words and short stories. Class 4 (12 stations): grammar, tenses, word endings, synonyms, spelling, numbers to 100, comprehension and paragraph writing. Ask the school about her Kannada placement and textbook.'),
+        row('science', 'Science', 'Class 4 themes: plants, animals and habitats, body and health, food, materials, forces, light and water. Each station includes key ideas, a safe home activity and a short quiz; school chapters may differ.'),
+        row('gk', 'General Knowledge', 'Class 4 enrichment: India and Karnataka, maps, world geography, culture, nature and inventions. This is intentionally topic-based rather than presented as a fixed ICSE syllabus.'),
+        row('english', 'English', 'Class 4 practice: reading comprehension, vocabulary, parts of speech, sentence punctuation, verbs and short paragraph writing. Follow the school’s texts and writing formats.'),
+        row('evs', 'Social Studies / EVS', 'Class 4 themes: communities, maps, landforms, India and Karnataka, heritage, resources and environmental care. Use the Bengaluru school’s book for its exact sequence.')),
       h('p', { class: 'note' }, 'Suggested order: finish the Class 3 lines by February, then switch to Class 4 for March and April when each subject is ready.'));
   }
 

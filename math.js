@@ -701,29 +701,77 @@
             nxt ? h('a', { href: `#/math/${nxt.id}` }, h('small', {}, 'Next →'), h('b', {}, nxt.title)) : h('span')))));
   };
 
-  /* ---------- printable worksheet ---------- */
-  A.routes.worksheet = (root) => {
+  /* ---------- printable worksheet: every line, with a score and signature strip for the parent ---------- */
+  const WS_LINES = [['math', 'M', 'Maths'], ['science', 'S', 'Science'], ['kn', 'ಕ', 'Kannada'], ['english', 'E', 'English'], ['hi', 'क', 'Hindi'], ['gk', 'G', 'GK'], ['evs', 'EV', 'EVS']];
+  A.worksheetLines = WS_LINES.map(x => x[0]);
+  const PASSAGE = /class="passage"/;
+  /* topics grouped by class; language "Listen" quizzes need sound, so they stay on screen */
+  const wsTopics = s => {
+    if (s === 'math') return [[3, A.mathTopics], [4, A.math4Topics || []]].map(([g, list]) => [g, list.map(t => ({ id: t.id, title: t.title, gen: t.gen, cls: g }))]);
+    if (s === 'kn' || s === 'hi') {
+      const G = Object.entries(A.langGens(s)).filter(([k]) => !/listen$/.test(k));
+      return [3, 4].map(g => {
+        const list = G.filter(([k]) => k.startsWith('c4') === (g === 4)).map(([k, x]) => ({ id: k, title: x.title, gen: x.gen, cls: g }));
+        const mixable = list.filter(t => !/read$/.test(t.id));
+        return [g, [{ id: `mix${g}`, title: `Mixed: all Class ${g} topics`, gen: () => pick(mixable).gen(), cls: g }, ...list]];
+      });
+    }
+    return [3, 4].map(g => {
+      const list = A.subjectStations4(s, g).map(st => ({ id: st.id, title: st.title, pool: st.lesson.questions, cls: g }));
+      return [g, [{ id: `mix${g}`, title: `Mixed: all Class ${g} lessons`, pool: list.flatMap(t => t.pool), cls: g }, ...list]];
+    });
+  };
+  const wsMake = (t, n) => {
+    if (t.pool) return shuffle(t.pool).slice(0, n);
+    const qs = [], seen = new Set();
+    let g = 0; while (qs.length < n && g++ < 400) { const q = t.gen(); const k = q.prompt + (q.promptHtml || '') + q.answer; if (!seen.has(k)) { seen.add(k); qs.push(q); } }
+    return qs;
+  };
+
+  A.routes.worksheet = (root, p) => {
+    const line = WS_LINES.find(x => x[0] === p[0]) || WS_LINES[0], s = line[0];
+    const groups = wsTopics(s), all = groups.flatMap(x => x[1]);
+    const cls = s === 'math' && !A.math4Topics ? 3 : A.grade(s);
+    let tid = s === 'math' ? (cls === 4 ? 'c4-addsub' : 'addsub') : `mix${cls}`;
+    const n = s === 'math' ? 20 : 15;
     const sheet = h('div', { class: 'ws' });
-    let tid = A.grade('math') === 4 && A.math4Topics ? 'c4-addsub' : 'addsub', n = 20;
     const draw = () => {
-      const t = topicOf(tid), qs = [], seen = new Set();
-      let g = 0; while (qs.length < n && g++ < 400) { const q = t.gen(); const k = q.prompt + (q.promptHtml || ''); if (!seen.has(k)) { seen.add(k); qs.push(q); } }
+      const t = all.find(x => x.id === tid) || all[0];
+      let qs = wsMake(t, n);
+      if (qs.some(q => PASSAGE.test(q.promptHtml || ''))) qs = qs.map((q, i) => [q, i]).sort((a, b) => (a[0].promptHtml || '').localeCompare(b[0].promptHtml || '') || a[1] - b[1]).map(x => x[0]);
+      const withOpts = qs.filter(q => q.options).length;
+      let lastPassage = '';
       sheet.className = 'ws';
-      sheet.replaceChildren(h('h2', {}, `Name: Anvitha ______  Date: ________   —  ${t.title} (${['Easy', 'Medium', 'Hard'][L() - 1]})`),
-        h('ol', {}, qs.map(q => h('li', {}, q.promptHtml ? h('div', { html: q.promptHtml, style: 'max-width:110px' }) : null, h('span', { style: 'white-space:pre-line' }, q.prompt),
-          q.options ? h('div', {}, q.options.join('   ·   ')) : h('span', {}, ' ', h('span', { class: 'ansline' })),
-          ' ', h('span', { class: 'key' }, `[${q.answer}]`)))));
+      sheet.replaceChildren(
+        h('header', { class: 'wshead' },
+          h('div', {}, h('b', {}, `${line[2]} · Class ${t.cls}`), h('span', {}, t.title + (s === 'math' ? ` · ${['Easy', 'Medium', 'Hard'][L() - 1]}` : ''))),
+          h('div', { class: 'wsname' }, h('span', {}, 'Name: ', h('em', {}, 'Anvitha')), h('span', {}, 'Date: ', h('i', { class: 'ansline' })))),
+        h('p', { class: 'wsinstr' }, withOpts === qs.length ? 'Circle the correct answer.' : withOpts ? 'Circle the correct answer, or write it on the line.' : 'Write the answer on the line.'),
+        h('ol', {}, qs.map(q => {
+          const html = q.promptHtml || '', passage = PASSAGE.test(html), showHtml = html && !(passage && html === lastPassage);
+          if (passage) lastPassage = html;
+          return h('li', { class: passage && showHtml ? 'haspassage' : null },
+            showHtml ? h('div', { class: 'wshtml', html, style: s === 'math' ? 'max-width:110px' : null }) : null,
+            h('span', { class: 'wsq' + (q.big ? ' big' : '') }, q.prompt),
+            q.options ? h('div', { class: 'wsopts' + (q.optClass ? ' ' + q.optClass : '') }, q.options.map((o, i) => h('span', {}, h('i', {}, 'abcd'[i]), o))) : h('span', {}, ' ', h('span', { class: 'ansline' })),
+            ' ', h('span', { class: 'key' }, `[${q.answer}]`));
+        })),
+        h('footer', { class: 'wsfoot' },
+          h('div', { class: 'wsscore' }, h('small', {}, 'Score'), h('b', {}, h('i', {}), ` / ${qs.length}`)),
+          h('div', {}, h('small', {}, 'Parent’s signature'), h('i', { class: 'sig' })),
+          h('div', {}, h('small', {}, 'Date checked'), h('i', { class: 'sig' }))));
     };
     root.append(h('div', { class: 'noprint' }, h('h1', {}, '🖨️ Worksheet maker'),
+      h('nav', { class: 'wssubj', 'aria-label': 'Subject' }, WS_LINES.map(([k, b, name]) =>
+        h('a', { class: k + (k === s ? ' on' : ''), href: `#/worksheet/${k}`, 'aria-current': k === s ? 'page' : null }, h('i', { 'aria-hidden': 'true' }, b), name))),
       h('div', { class: 'row' },
-        h('select', { class: 'mini', style: 'width:auto', onchange: e => { tid = e.target.value; draw(); } },
-          h('optgroup', { label: 'Class 3' }, A.mathTopics.map(t => h('option', { value: t.id, selected: t.id === tid }, t.title))),
-          A.math4Topics ? h('optgroup', { label: 'Class 4' }, A.math4Topics.map(t => h('option', { value: t.id, selected: t.id === tid }, t.title))) : null),
-        A.levelPicker(draw),
+        h('select', { class: 'mini', style: 'width:auto', 'aria-label': 'Topic', onchange: e => { tid = e.target.value; draw(); } },
+          groups.filter(([, list]) => list.length).map(([g, list]) => h('optgroup', { label: `Class ${g}` }, list.map(t => h('option', { value: t.id, selected: t.id === tid }, t.title))))),
+        s === 'math' ? A.levelPicker(draw) : null,
         h('button', { class: 'btn alt sm', onclick: draw }, '🔄 New questions'),
         h('button', { class: 'btn alt sm', onclick: () => document.getElementById('app').classList.toggle('showkey') }, '🔑 Show/hide answers'),
         h('button', { class: 'btn sm', onclick: () => print() }, '🖨️ Print')),
-      h('p', { class: 'sub' }, 'Tip: hide the answers before printing for Anvitha; keep a second copy with answers for you.')), sheet);
+      h('p', { class: 'sub' }, 'Tip: hide the answers before printing for Anvitha; keep a second copy with answers for you. Score and sign the strip at the bottom when she is done.')), sheet);
     draw();
   };
 })();

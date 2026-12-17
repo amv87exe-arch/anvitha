@@ -58,7 +58,6 @@ A.drawStats = () => {
   const alive = A.state.lastDay === dayStr(new Date()) || A.state.lastDay === dayStr(y);
   document.getElementById('stars').textContent = A.state.stars;
   document.getElementById('streak').textContent = alive ? A.state.streak : 0;
-  document.getElementById('days').textContent = A.daysTo();
   const sb = document.getElementById('soundBtn');
   sb.textContent = A.state.sound ? '🔔' : '🔕';
   sb.setAttribute('aria-pressed', A.state.sound ? 'true' : 'false');
@@ -328,18 +327,20 @@ A.dialog = (...kids) => {
 
 /* ---------- router ---------- */
 A.routes = {};
-const LINES = { math: 'math', worksheet: 'math', daily: 'home', kn: 'kn', hi: 'hi', parent: 'parent' };
+const LINES = { math: 'math', worksheet: 'math', daily: 'home', kn: 'kn', hi: 'hi', science: 'science', gk: 'gk', english: 'english', evs: 'evs', more: 'home', parent: 'parent' };
 A.render = () => {
   const root = document.getElementById('app');
   const parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
   const r = A.routes[parts[0]] || A.routes.home;
-  document.body.dataset.line = LINES[parts[0]] || 'home';
+  const wsLine = parts[0] === 'worksheet' ? ((A.worksheetLines || []).includes(parts[1]) ? parts[1] : 'math') : null;
+  document.body.dataset.line = wsLine || LINES[parts[0]] || 'home';
   root.replaceChildren();
   root.className = '';
   r(root, parts.slice(1));
   window.scrollTo(0, 0);
   document.querySelectorAll('#nav a').forEach(a => {
-    const on = a.dataset.r === (parts[0] === 'worksheet' ? 'math' : parts[0] || 'home');
+    const route = wsLine || parts[0] || 'home';
+    const on = a.dataset.r === route;
     a.classList.toggle('on', on);
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   });
@@ -356,13 +357,35 @@ A.resetStations = keys => {
   keys.forEach(k => { delete A.state.best[k]; A.state.reset[k] = t; });
   A.save();
 };
+A.applyLessonRevisions = revisions => {
+  const saved = A.state.lessonRev && typeof A.state.lessonRev === 'object' && !Array.isArray(A.state.lessonRev)
+    ? A.state.lessonRev : {};
+  const changed = [];
+  let updated = false;
+  for (const [key, revision] of Object.entries(revisions)) {
+    if (!Number.isSafeInteger(revision) || revision < 1) throw new TypeError(`Invalid lesson revision for ${key}`);
+    const previous = saved[key];
+    if (!Number.isSafeInteger(previous)) {
+      saved[key] = revision;
+      updated = true;
+    } else if (revision > previous) {
+      saved[key] = revision;
+      changed.push(key);
+      updated = true;
+    }
+  }
+  A.state.lessonRev = saved;
+  if (changed.length) A.resetStations(changed);
+  else if (updated) A.save();
+  return changed;
+};
 A.resetBtn = (keys, name) => {
   keys = [].concat(keys);
   if (!keys.some(k => A.state.best[k] != null)) return null;
   return h('button', {
     class: 'btn sm resetbtn', type: 'button',
     onclick: () => {
-      if (!confirm(`Reset “${name}”?\n\nThe quiz score goes back to “Not visited” on every synced device, so Anvitha can start this lesson fresh. Stars already earned are kept.`)) return;
+      if (!confirm(`Reset “${name}”?\n\nThis lesson goes back to “Not visited” on every synced device. Overall stars and the day streak stay the same.\n\nTo clear both counters, go to Parents → Backup file → Reset all progress.`)) return;
       A.resetStations(keys); A.toast(`↺ ${name} is fresh again`); A.render();
     }
   }, '↺ Reset this lesson');
