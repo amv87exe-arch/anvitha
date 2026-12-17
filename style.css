@@ -610,15 +610,26 @@ svg.tmap { display: block; width: 100%; min-width: 1125px; height: auto; overflo
 .jsortcard .jdone { color: var(--line); font-weight: 800; }
 .jboxes { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
 .jbox { display: grid; align-content: start; gap: 8px; min-height: 130px; padding: 12px; text-align: center; border: 2px dashed color-mix(in srgb, var(--line) 60%, transparent); box-shadow: none; }
-.jbox > b { font-size: 1.05rem; color: var(--line); }
+.jbox { cursor: pointer; }
+.jboxlbl { justify-self: stretch; min-height: 36px; border: 0; border-radius: 10px; background: none; font-size: 1.05rem; font-weight: 700; color: var(--line) !important; }
 .jbin { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.jbin li { padding: 3px 10px; border-radius: 999px; font-size: .88rem; background: var(--line); color: var(--ink); font-weight: 600; animation: jin .25s ease both; }
+.jbin li { animation: jin .25s ease both; }
+.jbin button { min-height: 32px; padding: 3px 12px; border: 0; border-radius: 999px; font-size: .9rem; font-weight: 600; background: var(--line); color: var(--ink) !important; }
+.jbin button:not(:disabled):hover { box-shadow: 0 0 0 2px #fff; }
+.jbin button.jright { background: #1fc58e; cursor: default; }
+.jbin button.jright::after { content: ' ✓'; }
 /* order */
 .jorder { display: grid; gap: 16px; }
 .jline { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: st; }
 .jline li { counter-increment: st; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: rgba(5, 14, 36, .5); }
 .jline li::before { content: counter(st); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; font-weight: 800; font-size: .9rem; box-shadow: inset 0 0 0 2px var(--line); color: var(--line); }
+.jline li > button { flex: 1; min-height: 28px; padding: 0; border: 0; background: none; text-align: left; font-weight: inherit; }
 .jline li.jempty { color: rgba(174, 187, 224, .5); border: 1.5px dashed rgba(150, 170, 230, .25); }
+.jline li.set:not(.jright) { box-shadow: inset 0 0 0 1.5px rgba(150, 170, 230, .3); }
+.jline li.set:not(.jright):hover { box-shadow: inset 0 0 0 1.5px var(--line); }
+.jline li.jright { box-shadow: inset 0 0 0 2px #1fc58e; }
+.jline li.jright::before { background: #1fc58e !important; box-shadow: none; }
+.jline li.jwrong { border-color: #ff7a85; }
 .jline li.set { animation: jin .25s ease both; font-weight: 600; }
 .jline li.set::before { background: var(--line); color: var(--ink); }
 .jline.win li { box-shadow: inset 0 0 0 1.5px var(--line); }
@@ -629,18 +640,19 @@ svg.tmap { display: block; width: 100%; min-width: 1125px; height: auto; overflo
 .jlinks { background: repeating-linear-gradient(180deg, transparent 0 10px, rgba(150, 170, 230, .18) 10px 14px) center / 3px 100% no-repeat; }
 .jm { min-height: 52px; padding: 10px 14px; font-weight: 600; text-align: left; }
 .jm.sel { background: color-mix(in srgb, var(--line) 35%, transparent); box-shadow: inset 0 0 0 2.5px var(--line); transform: scale(1.02); }
-.jm.paired { cursor: default; background: color-mix(in srgb, var(--pc) 22%, transparent); box-shadow: inset 0 0 0 2px var(--pc); }
-.jm.paired::after { content: ' ✓'; color: var(--pc); }
+.jm.paired { background: color-mix(in srgb, var(--pc) 22%, transparent); box-shadow: inset 0 0 0 2px var(--pc); }
+.jm.jright { cursor: default; box-shadow: inset 0 0 0 2.5px #1fc58e; }
+.jm.jright::after { content: ' ✓'; color: #1fc58e; }
 /* true / false, fill, tap words */
 .jtf, .jfill, .jtap { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .jtf li, .jfill li, .jtap li { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: rgba(5, 14, 36, .45); box-shadow: inset 0 0 0 1px var(--glass-line); }
 .jtf li { grid-template-columns: 1fr auto; align-items: center; }
-.jtf li.jdone, .jfill li.jdone { box-shadow: inset 0 0 0 1.5px var(--line); }
+.jtf li.jdone, .jfill li.jdone { box-shadow: inset 0 0 0 2px #1fc58e; }
 .jstate { margin: 0; font-size: 1.08rem; line-height: 1.5; }
 .jtfbtns { display: flex; gap: 8px; }
 .jtfb { min-height: 44px; padding: 8px 14px; font-weight: 700; }
-.jtfb.t.on { background: #1fc58e; color: var(--ink); }
-.jtfb.f.on { background: #ff7a85; color: var(--ink); }
+.jtfb.on { background: var(--line); color: var(--ink); }
+.jdone .jtfb.on, .jdone .jchip.on, .jword.jright { background: #1fc58e !important; color: var(--ink); }
 .jtf li.jdone .jtfb:not(.on) { opacity: .35; }
 .jwhy { grid-column: 1 / -1; margin: 0; color: var(--soft); font-size: .95rem; }
 .jtf li.jdone .jwhy, .jfill li.jdone .jwhy { color: #cfe0ff; }
@@ -651,6 +663,18 @@ svg.tmap { display: block; width: 100%; min-width: 1125px; height: auto; overflo
 .jsentence { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .jword { min-height: 42px; padding: 6px 10px; font-size: 1.08rem; background: transparent; box-shadow: inset 0 -2px 0 rgba(150, 170, 230, .28); }
 .jword.on { background: var(--line); color: var(--ink); font-weight: 700; box-shadow: none; }
+.jword.jright { font-weight: 700; box-shadow: none; cursor: default; }
+/* check bar + wrong marks */
+.jqwrap, .jmatchwrap { display: grid; gap: 14px; }
+.jcheckbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding-top: 4px; }
+.jcheck { min-width: 200px; }
+.jcheck:disabled { opacity: .4; cursor: default; filter: grayscale(.4); }
+.jresult { flex: 1 1 220px; margin: 0; font-weight: 700; color: #ffb3ba; }
+.jresult:empty { display: none; }
+.jresult.win { color: #6ee7b7; font-size: 1.1rem; }
+.jwrong, .jtf li.jwrong, .jfill li.jwrong, .jsortcard.jwrong { box-shadow: inset 0 0 0 2px #ff7a85 !important; }
+.jfill li.jwrong .jgap { color: #ff9aa3; border-bottom-color: #ff7a85; }
+.jword.jwrong { background: rgba(255, 122, 133, .18); }
 .jnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .jnav .btn { min-width: 120px; }
 .jnav .btn:disabled { opacity: .35; cursor: default; }

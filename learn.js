@@ -15,12 +15,12 @@
   const KIND = { explain: 'Learn', cards: 'Flip', sort: 'Sort', order: 'Order', match: 'Match', truefalse: 'True or false', fill: 'Fill in', tapwords: 'Spot it', activity: 'Together' };
   const HINT = {
     cards: 'Tap each card to turn it over.',
-    sort: 'Read the card, then tap the right box.',
-    order: 'Tap the pieces in the right order.',
-    match: 'Tap one on the left, then its partner on the right.',
-    truefalse: 'Is it true or false? Tap to decide.',
+    sort: 'Read the card, then tap the box it belongs in. Check when all are placed.',
+    order: 'Tap the pieces in order. Tap a placed one to take it back.',
+    match: 'Tap one on the left, then its partner on the right. Tap again to undo.',
+    truefalse: 'Decide each one. You can change your mind before you check.',
     fill: 'Choose the word that fits the gap.',
-    tapwords: 'Tap the words in each sentence.'
+    tapwords: 'Tap the words. Tap again to unselect.'
   };
 
   const glyphs = s => { try { return [...new Intl.Segmenter().segment(s)].filter(g => g.segment.trim()).length; } catch (e) { return Math.ceil([...s].length / 2); } };
@@ -53,129 +53,222 @@
     }));
   };
 
+  /* Test style: answers stay changeable and show no right/wrong until "Check". Then right answers lock
+     (green) and wrong ones turn red so she can fix just those and check again. */
+  const checkBar = (ready, check, done) => {
+    let first = true;
+    const msg = h('p', { class: 'jresult', 'aria-live': 'polite' });
+    const btn = h('button', { class: 'btn jcheck', type: 'button' }, '✓ Check my answers');
+    const update = () => { btn.disabled = !ready(); };
+    btn.onclick = () => {
+      const r = check();
+      if (r.right === r.total) {
+        ok(); btn.hidden = true; msg.className = 'jresult win';
+        msg.textContent = first && !r.extra ? `🌟 All ${r.total} right first time!` : `🎉 All ${r.total} right now. Well fixed!`;
+        done();
+      } else {
+        no(btn); msg.className = 'jresult';
+        msg.textContent = r.msg || `${r.right} of ${r.total} right. Fix the red ones, then check again.`;
+      }
+      first = false; update();
+    };
+    return { el: h('div', { class: 'jcheckbar' }, btn, msg), update };
+  };
+  const pickOn = (els, on) => els.forEach(e => e.classList.toggle('on', e === on));
+
   R.sort = (s, done) => {
-    const items = shuffle(s.items); let i = 0;
+    const total = s.items.length, place = new Map(), locked = new Set(), wrong = new Set();
+    let queue = shuffle(s.items);
     const lists = {};
     const card = h('div', { class: 'jsortcard', 'aria-live': 'polite' });
     const count = h('span', { class: 'jcount' });
-    const show = () => {
-      if (i >= items.length) { card.replaceChildren(h('span', { class: 'jdone' }, '🎉 All sorted!')); count.textContent = `${items.length} of ${items.length}`; done(); return; }
-      const it = items[i];
-      card.replaceChildren(it.art && h('span', { class: 'jcart', 'aria-hidden': 'true' }, it.art), h('b', {}, it.text));
-      count.textContent = `${i + 1} of ${items.length}`;
+    const draw = () => {
+      s.groups.forEach(g => lists[g].replaceChildren([...place].filter(([, pg]) => pg === g).map(([it]) => {
+        const b = h('button', { type: 'button', class: locked.has(it) ? 'jright' : '', disabled: locked.has(it) }, it.art ? `${it.art} ${it.text}` : it.text);
+        b.onclick = e => { e.stopPropagation(); place.delete(it); queue.unshift(it); draw(); };
+        return h('li', {}, b);
+      })));
+      const it = queue[0];
+      card.classList.toggle('jwrong', !!it && wrong.has(it));
+      card.replaceChildren(it ? [it.art && h('span', { class: 'jcart', 'aria-hidden': 'true' }, it.art), h('b', {}, it.text)]
+        : h('span', { class: 'jdone' }, locked.size === total ? '🎉 All sorted!' : 'All placed. Tap a card in a box to move it, or check!'));
+      count.textContent = `${place.size} of ${total} placed`;
+      cb.update();
     };
     const boxes = s.groups.map(g => {
       lists[g] = h('ul', { class: 'jbin' });
-      const b = h('button', { class: 'jbox', type: 'button' }, h('b', {}, g), lists[g]);
-      b.onclick = () => {
-        if (i >= items.length) return;
-        const it = items[i];
-        if (it.group === g) { ok(); lists[g].append(h('li', {}, it.art ? `${it.art} ${it.text}` : it.text)); i++; show(); }
-        else { no(b); no(card); }
-      };
-      return b;
+      const put = () => { const it = queue.shift(); if (!it) return; place.set(it, g); draw(); };
+      return h('div', { class: 'jbox', onclick: e => { if (!e.target.closest('.jbin')) put(); } },
+        h('button', { type: 'button', class: 'jboxlbl' }, g), lists[g]);
     });
-    show();
-    return h('div', { class: 'jsort' }, h('div', { class: 'jsorttop' }, card, count), h('div', { class: 'jboxes', style: `--n:${s.groups.length}` }, boxes));
+    const cb = checkBar(() => queue.length === 0 && locked.size < total, () => {
+      const back = [];
+      place.forEach((g, it) => { if (g === it.group) locked.add(it); else back.push(it); });
+      back.forEach(it => { place.delete(it); wrong.add(it); });
+      queue = back; draw();
+      return { right: locked.size, total, msg: `${locked.size} of ${total} right. The red ones are back on top. Try a different box!` };
+    }, done);
+    draw();
+    return h('div', { class: 'jsort' }, h('div', { class: 'jsorttop' }, card, count), h('div', { class: 'jboxes', style: `--n:${s.groups.length}` }, boxes), cb.el);
   };
 
   R.order = (s, done) => {
-    let next = 0;
-    const line = h('ol', { class: 'jline' }, s.items.map(() => h('li', { class: 'jempty' }, '…')));
-    const pool = h('div', { class: 'jpool' }, shuffled(s.items.map((t, k) => ({ t, k }))).map(({ t, k }) => {
-      const b = h('button', { class: 'jchip', type: 'button' }, t);
-      b.onclick = () => {
-        if (k === next || s.items[next] === t) {
-          ok(); const li = line.children[next]; li.textContent = t; li.className = 'set'; b.disabled = true; b.classList.add('used');
-          if (++next === s.items.length) { line.classList.add('win'); done(); }
-        } else no(b);
-      };
-      return b;
-    }));
-    return h('div', { class: 'jorder' }, line, pool);
+    const n = s.items.length, slot = Array(n).fill(null), locked = Array(n).fill(false);
+    const chips = shuffled(s.items.map((t, k) => ({ t, k }))).map(c => {
+      c.b = h('button', { class: 'jchip', type: 'button' }, c.t);
+      c.b.onclick = () => { const i = slot.indexOf(null); if (i < 0) return; slot[i] = c; draw(); };
+      return c;
+    });
+    const lis = s.items.map((_, i) => {
+      const b = h('button', { type: 'button' });
+      b.onclick = () => { if (locked[i] || !slot[i]) return; slot[i] = null; draw(); };
+      return h('li', {}, b);
+    });
+    const line = h('ol', { class: 'jline' }, lis);
+    const draw = () => {
+      lis.forEach((li, i) => {
+        const c = slot[i];
+        li.classList.toggle('jempty', !c); li.classList.toggle('set', !!c); li.classList.toggle('jright', locked[i]);
+        if (c) li.classList.remove('jwrong');
+        li.firstChild.textContent = c ? c.t : '…'; li.firstChild.disabled = locked[i] || !c;
+      });
+      chips.forEach(c => { const used = slot.includes(c); c.b.disabled = used; c.b.classList.toggle('used', used); });
+      cb.update();
+    };
+    const cb = checkBar(() => !slot.includes(null) && locked.includes(false), () => {
+      let right = 0;
+      slot.forEach((c, i) => { if (s.items[c.k] === s.items[i]) { locked[i] = true; right++; } else { slot[i] = null; lis[i].classList.add('jwrong'); } });
+      draw();
+      return { right, total: n, msg: `${right} of ${n} in the right place. Fill the red gaps again!` };
+    }, done);
+    draw();
+    return h('div', { class: 'jorder' }, line, h('div', { class: 'jpool' }, chips.map(c => c.b)), cb.el);
   };
 
   R.match = (s, done) => {
-    let pick = null, left = 0; const hues = ['#ffb627', '#5eead4', '#f472b6', '#a78bfa', '#7dd3fc'];
-    const L = s.pairs.map(([l], k) => h('button', { class: 'jm', type: 'button', 'data-k': k }, l));
-    const Rb = shuffled(s.pairs.map(([, r], k) => ({ r, k }))).map(({ r, k }) => h('button', { class: 'jm', type: 'button', 'data-k': k }, r));
-    L.forEach(b => b.onclick = () => { if (b.disabled) return; L.forEach(x => x.classList.remove('sel')); b.classList.add('sel'); pick = b; });
-    Rb.forEach(b => b.onclick = () => {
-      if (b.disabled) return;
-      if (!pick) { no(b); return; }
-      if (pick.dataset.k === b.dataset.k) {
-        ok(); const c = hues[left % hues.length];
-        [pick, b].forEach(x => { x.disabled = true; x.classList.remove('sel'); x.classList.add('paired'); x.style.setProperty('--pc', c); });
-        pick = null; if (++left === s.pairs.length) done();
-      } else { no(b); no(pick); }
+    const hues = ['#ffb627', '#5eead4', '#f472b6', '#a78bfa', '#7dd3fc'];
+    const pair = new Map(), locked = new Set(); let sel = null;
+    const L = s.pairs.map(([l], k) => h('button', { class: 'jm', type: 'button' }, l));
+    const order = shuffled(s.pairs.map((_, k) => k));
+    const Rb = s.pairs.map(([, r]) => h('button', { class: 'jm', type: 'button' }, r));
+    const leftOf = rk => [...pair].find(([, r]) => r === rk)?.[0];
+    const draw = () => {
+      L.forEach((b, k) => {
+        const p = pair.has(k), c = hues[k % hues.length];
+        b.classList.toggle('sel', sel === k); b.classList.toggle('paired', p); b.classList.toggle('jright', locked.has(k));
+        b.disabled = locked.has(k); b.style.setProperty('--pc', p ? c : '');
+        if (p) b.classList.remove('jwrong');
+      });
+      Rb.forEach((b, rk) => {
+        const lk = leftOf(rk);
+        b.classList.toggle('paired', lk != null); b.classList.toggle('jright', lk != null && locked.has(lk));
+        b.disabled = lk != null && locked.has(lk); b.style.setProperty('--pc', lk != null ? hues[lk % hues.length] : '');
+        if (lk != null) b.classList.remove('jwrong');
+      });
+      cb.update();
+    };
+    L.forEach((b, k) => b.onclick = () => { if (locked.has(k)) return; pair.delete(k); sel = sel === k ? null : k; draw(); });
+    Rb.forEach((b, rk) => b.onclick = () => {
+      const lk = leftOf(rk);
+      if (lk != null && locked.has(lk)) return;
+      if (sel == null) { if (lk != null) { pair.delete(lk); draw(); } else no(b); return; }
+      if (lk != null) pair.delete(lk);
+      pair.set(sel, rk); sel = null; draw();
     });
-    return h('div', { class: 'jmatch' }, h('div', { class: 'jcol' }, L), h('div', { class: 'jlinks', 'aria-hidden': 'true' }), h('div', { class: 'jcol' }, Rb));
+    const cb = checkBar(() => pair.size === s.pairs.length && locked.size < s.pairs.length, () => {
+      [...pair].forEach(([lk, rk]) => {
+        if (lk === rk) locked.add(lk);
+        else { pair.delete(lk); L[lk].classList.add('jwrong'); Rb[rk].classList.add('jwrong'); }
+      });
+      draw();
+      return { right: locked.size, total: s.pairs.length, msg: `${locked.size} of ${s.pairs.length} pairs right. Match the red ones again!` };
+    }, done);
+    draw();
+    return h('div', { class: 'jmatchwrap' },
+      h('div', { class: 'jmatch' }, h('div', { class: 'jcol' }, L), h('div', { class: 'jlinks', 'aria-hidden': 'true' }), h('div', { class: 'jcol' }, order.map(k => Rb[k]))),
+      cb.el);
   };
 
   R.truefalse = (s, done) => {
-    let n = 0;
-    return h('ul', { class: 'jtf' }, s.items.map(it => {
-      const why = h('p', { class: 'jwhy', hidden: true });
-      const li = h('li', {});
-      const tap = (val, b) => {
-        if (li.classList.contains('jdone')) return;
-        if (val === it.answer) {
-          ok(); li.classList.add('jdone'); b.classList.add('on');
-          why.hidden = false; why.textContent = (it.answer ? '✓ True. ' : '✓ False. ') + (it.why || '');
-          if (++n === s.items.length) done();
-        } else { no(b); why.hidden = false; why.textContent = 'Not quite — read it again and try once more.'; }
-      };
-      const t = h('button', { class: 'jtfb t', type: 'button' }, '✓ True'), f = h('button', { class: 'jtfb f', type: 'button' }, '✗ False');
-      t.onclick = () => tap(true, t); f.onclick = () => tap(false, f);
-      li.append(h('p', { class: 'jstate' }, it.text), h('div', { class: 'jtfbtns' }, t, f), why);
-      return li;
-    }));
+    const rows = s.items.map(it => {
+      const r = { it, val: null, li: h('li', {}), why: h('p', { class: 'jwhy', hidden: true }) };
+      r.t = h('button', { class: 'jtfb t', type: 'button' }, '✓ True'); r.f = h('button', { class: 'jtfb f', type: 'button' }, '✗ False');
+      const pick = v => { if (r.li.classList.contains('jdone')) return; r.val = v; pickOn([r.t, r.f], v ? r.t : r.f); r.li.classList.remove('jwrong'); cb.update(); };
+      r.t.onclick = () => pick(true); r.f.onclick = () => pick(false);
+      r.li.append(h('p', { class: 'jstate' }, it.text), h('div', { class: 'jtfbtns' }, r.t, r.f), r.why);
+      return r;
+    });
+    const cb = checkBar(() => rows.every(r => r.val !== null && !r.li.classList.contains('jwrong')) && rows.some(r => !r.li.classList.contains('jdone')), () => {
+      let right = 0;
+      rows.forEach(r => {
+        if (r.val === r.it.answer) {
+          right++; if (!r.li.classList.contains('jdone')) { r.li.classList.add('jdone'); r.t.disabled = r.f.disabled = true; r.why.hidden = false; r.why.textContent = (r.it.answer ? '✓ True. ' : '✓ False. ') + (r.it.why || ''); }
+        } else r.li.classList.add('jwrong');
+      });
+      return { right, total: rows.length };
+    }, done);
+    return h('div', { class: 'jqwrap' }, h('ul', { class: 'jtf' }, rows.map(r => r.li)), cb.el);
   };
 
   R.fill = (s, done) => {
-    let n = 0;
-    return h('ul', { class: 'jfill' }, s.items.map(it => {
+    const rows = s.items.map(it => {
       const [a, b] = it.text.split('___');
-      const gap = h('span', { class: 'jgap' }, '?');
-      const why = h('p', { class: 'jwhy', hidden: true });
-      const li = h('li', {}, h('p', { class: 'jstate' }, a, gap, b || ''));
-      const opts = h('div', { class: 'jopts' }, shuffle(it.options).map(o => {
+      const r = { it, val: null, gap: h('span', { class: 'jgap' }, '?'), why: h('p', { class: 'jwhy', hidden: true }) };
+      r.li = h('li', {}, h('p', { class: 'jstate' }, a, r.gap, b || ''));
+      r.opts = shuffle(it.options).map(o => {
         const btn = h('button', { class: 'jchip', type: 'button' }, o);
         btn.onclick = () => {
-          if (li.classList.contains('jdone')) return;
-          if (o === it.answer) {
-            ok(); li.classList.add('jdone'); gap.textContent = o; gap.classList.add('set'); btn.classList.add('on');
-            if (it.why) { why.hidden = false; why.textContent = it.why; }
-            if (++n === s.items.length) done();
-          } else no(btn);
+          if (r.li.classList.contains('jdone')) return;
+          r.val = o; r.gap.textContent = o; r.gap.classList.add('set'); pickOn(r.opts, btn); r.li.classList.remove('jwrong'); cb.update();
         };
         return btn;
-      }));
-      li.append(opts, why);
-      return li;
-    }));
+      });
+      r.li.append(h('div', { class: 'jopts' }, r.opts), r.why);
+      return r;
+    });
+    const cb = checkBar(() => rows.every(r => r.val !== null && !r.li.classList.contains('jwrong')) && rows.some(r => !r.li.classList.contains('jdone')), () => {
+      let right = 0;
+      rows.forEach(r => {
+        if (r.val === r.it.answer) {
+          right++; if (!r.li.classList.contains('jdone')) { r.li.classList.add('jdone'); r.opts.forEach(o => o.disabled = true); if (r.it.why) { r.why.hidden = false; r.why.textContent = r.it.why; } }
+        } else r.li.classList.add('jwrong');
+      });
+      return { right, total: rows.length };
+    }, done);
+    return h('div', { class: 'jqwrap' }, h('ul', { class: 'jfill' }, rows.map(r => r.li)), cb.el);
   };
 
   R.tapwords = (s, done) => {
-    let left = s.items.reduce((t, it) => t + new Set(it.answers.map(norm)).size, 0);
-    return h('ul', { class: 'jtap' }, s.items.map(it => {
-      const want = new Set(it.answers.map(norm)), got = new Set();
-      const cnt = h('span', { class: 'jcount' }, `0 / ${want.size}`);
-      const words = it.sentence.split(/\s+/).map(w => {
-        const b = h('button', { class: 'jword', type: 'button' }, w);
-        b.onclick = () => {
-          const k = norm(w);
-          if (b.classList.contains('on')) return;
-          if (want.has(k)) {
-            ok(); b.classList.add('on');
-            if (!got.has(k)) { got.add(k); left--; cnt.textContent = `${got.size} / ${want.size}`; if (got.size === want.size) cnt.classList.add('win'); }
-            if (left === 0) done();
-          } else no(b);
-        };
+    const rows = s.items.map(it => {
+      const want = new Set(it.answers.map(norm));
+      const r = { want, cnt: h('span', { class: 'jcount' }) };
+      r.words = it.sentence.split(/\s+/).map(w => {
+        const b = h('button', { class: 'jword', type: 'button', 'aria-pressed': 'false' }, w);
+        b.dataset.k = norm(w);
+        b.onclick = () => { if (b.classList.contains('jright')) return; const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', String(on)); b.classList.remove('jwrong'); paint(r); };
         return b;
       });
-      return h('li', {}, h('p', { class: 'jsentence' }, words), cnt);
-    }));
+      r.li = h('li', {}, h('p', { class: 'jsentence' }, r.words), r.cnt);
+      return r;
+    });
+    const found = r => new Set(r.words.filter(b => b.classList.contains('on') && r.want.has(b.dataset.k)).map(b => b.dataset.k)).size;
+    const picked = r => new Set(r.words.filter(b => b.classList.contains('on')).map(b => b.dataset.k)).size;
+    const paint = r => { r.cnt.textContent = `${picked(r)} / ${r.want.size}`; cb.update(); };
+    const total = rows.reduce((t, r) => t + r.want.size, 0);
+    const cb = checkBar(() => rows.some(r => picked(r)) && rows.some(r => r.words.some(b => b.classList.contains('on') && !b.classList.contains('jright'))), () => {
+      let extra = 0;
+      rows.forEach(r => r.words.forEach(b => {
+        if (!b.classList.contains('on')) return;
+        if (r.want.has(b.dataset.k)) { b.classList.add('jright'); b.disabled = true; }
+        else { extra++; b.classList.remove('on'); b.classList.add('jwrong'); b.setAttribute('aria-pressed', 'false'); }
+      }));
+      const right = rows.reduce((t, r) => t + found(r), 0);
+      rows.forEach(r => { paint(r); r.cnt.classList.toggle('win', found(r) === r.want.size); });
+      const missing = total - right;
+      return { right, total, extra, msg: `Found ${right} of ${total}.` + (extra ? ` ${extra} red word${extra > 1 ? 's were' : ' was'} not right.` : '') + (missing ? ` Find ${missing} more, then check again!` : ' Check again!') };
+    }, done);
+    rows.forEach(paint);
+    return h('div', { class: 'jqwrap' }, h('ul', { class: 'jtap' }, rows.map(r => r.li)), cb.el);
   };
 
   R.activity = (s, done) => {
