@@ -37,9 +37,9 @@ for (const m of ['append', 'replaceChildren']) {
 const KEY = 'anvitha-study-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
-A.state = Object.assign({ stars: 0, best: {}, plan: {}, streak: 0, lastDay: '', sound: true, level: 2, log: [], grade: { math: 3, hi: 3 } }, saved);
+A.state = Object.assign({ stars: 0, best: {}, plan: {}, streak: 0, lastDay: '', sound: true, level: 2, log: [], grade: { math: 3, kn: 3, hi: 3 } }, saved);
 if (!Array.isArray(A.state.log)) A.state.log = [];
-if (!A.state.grade || typeof A.state.grade !== 'object') A.state.grade = { math: 3, hi: 3 };
+if (!A.state.grade || typeof A.state.grade !== 'object') A.state.grade = { math: 3, kn: 3, hi: 3 };
 A.grade = line => (A.state.grade[line] === 4 ? 4 : 3);
 A.save = () => { try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) { /* ignore */ } };
 
@@ -263,6 +263,7 @@ A.runQuiz = (root, cfg) => {
     const now = Math.round((score / count) * 10);
     A.state.stars += score;
     A.state.best[key] = Math.max(before, now);
+    A.state.bestT = Object.assign({}, A.state.bestT, { [key]: Date.now() });
     A.log(key, title, score, count);
     A.touchDay(); A.save(); A.drawStats();
     const pct = score / count, unlocked = now >= 8 && before < 8;
@@ -348,6 +349,24 @@ A.progress = ids => {
   return Math.round((ok / ids.length) * 100);
 };
 A.status = id => { const b = A.state.best[id]; return b == null ? 'new' : b >= 8 ? 'done' : 'tried'; };
+/* Reset one or more lessons back to "Not visited". The reset time is shared so sync cannot bring the old score back. */
+A.resetStations = keys => {
+  const t = Date.now();
+  A.state.reset = Object.assign({}, A.state.reset);
+  keys.forEach(k => { delete A.state.best[k]; A.state.reset[k] = t; });
+  A.save();
+};
+A.resetBtn = (keys, name) => {
+  keys = [].concat(keys);
+  if (!keys.some(k => A.state.best[k] != null)) return null;
+  return h('button', {
+    class: 'btn sm resetbtn', type: 'button',
+    onclick: () => {
+      if (!confirm(`Reset “${name}”?\n\nThe quiz score goes back to “Not visited” on every synced device, so Anvitha can start this lesson fresh. Stars already earned are kept.`)) return;
+      A.resetStations(keys); A.toast(`↺ ${name} is fresh again`); A.render();
+    }
+  }, '↺ Reset this lesson');
+};
 A.levelPicker = onChange => {
   const names = ['Easy', 'Medium', 'Hard'];
   const wrap = h('div', { class: 'lvl', role: 'group', 'aria-label': 'Difficulty' });
@@ -360,7 +379,7 @@ A.levelPicker = onChange => {
 };
 A.gradeSwitch = (line, note) => {
   const wrap = h('div', { class: 'gradesw', role: 'group', 'aria-label': 'Class' });
-  const opts = [[3, 'Class 3', 'Bridge now'], [4, 'Class 4', 'From June 2027']];
+  const opts = line === 'kn' ? [[3, 'Beginner', 'Foundation & revision'], [4, 'Class 4', 'Bengaluru class']] : [[3, 'Class 3', 'Bridge now'], [4, 'Class 4', 'From June 2027']];
   wrap.append(...opts.map(([g, n, s]) => h('button', {
     class: A.grade(line) === g ? 'on' : '', 'aria-pressed': A.grade(line) === g ? 'true' : 'false',
     onclick: () => { if (A.grade(line) === g) return; A.state.grade[line] = g; A.save(); A.render(); }

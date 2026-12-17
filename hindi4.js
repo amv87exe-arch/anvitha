@@ -229,7 +229,8 @@
         h('div', { class: 'tabs c4tabs' }, ST.map(x => h('a', { class: x[0] === id ? 'on' : '', href: `#/hi/c4/${x[0]}` }, x[3]))),
         ...BODY[id](c),
         h('section', { class: 'panel practice wide' }, h('h3', {}, '🎯 Practise this station'), h('p', { class: 'sub' }, '10 questions. Score 8 or more to light the station on the map.'),
-          h('div', { class: 'qlinks' }, h('a', { class: 'qlink', href: `#/hi/quiz/c4${id}` }, h('span', { 'aria-hidden': 'true' }, g.icon), h('b', {}, g.title), A.stopBadge(`hi-c4${id}`)))));
+          h('div', { class: 'qlinks' }, h('a', { class: 'qlink', href: `#/hi/quiz/c4${id}` }, h('span', { 'aria-hidden': 'true' }, g.icon), h('b', {}, g.title), A.stopBadge(`hi-c4${id}`))),
+          A.resetBtn(`hi-c4${id}`, s[1])));
     }
   };
 })();

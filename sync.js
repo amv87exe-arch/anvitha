@@ -7,7 +7,7 @@
   const A = window.A;
   const TKEY = 'anvitha-sync-token', GKEY = 'anvitha-sync-gist';
   const FILE = 'line-home-progress.json', DESC = 'Line Home: Anvitha progress sync (keep this)';
-  const SHARED = ['epoch', 'stars', 'starsBy', 'best', 'plan', 'planT', 'streak', 'lastDay', 'log'];
+  const SHARED = ['epoch', 'stars', 'starsBy', 'best', 'bestT', 'reset', 'plan', 'planT', 'streak', 'lastDay', 'log'];
   const DEV = localStorage.getItem('anvitha-device') || (() => { const d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem('anvitha-device', d); return d; })();
   const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Line%20Home%20sync';
 
@@ -24,7 +24,7 @@
     return r.json();
   });
 
-  const pick = s => { const o = {}; SHARED.forEach(k => { o[k] = s[k]; }); o.stars = s.stars || 0; o.starsBy = s.starsBy || {}; return o; };
+  const pick = s => { const o = {}; SHARED.forEach(k => { o[k] = s[k]; }); o.stars = s.stars || 0; o.starsBy = s.starsBy || {}; o.best = s.best || {}; o.bestT = s.bestT || {}; o.reset = s.reset || {}; return o; };
   const total = by => Object.values(by || {}).reduce((a, n) => a + (n || 0), 0);
   // Stars are counted per device; each device only ever raises its own counter, so merging is a per-device max.
   // That way a failed upload or a repeated sync can never lose or double-count stars.
@@ -40,8 +40,18 @@
     if (re > le) { const o = pick(R); o.stars = o.starsBase = total(o.starsBy); return o; }
     if (le > re) return Object.assign(pick(L), { starsBase: L.stars || 0 });
 
-    const best = Object.assign({}, R.best);
-    for (const [k, v] of Object.entries(L.best || {})) best[k] = best[k] == null ? v : Math.max(best[k], v);
+    // A lesson reset on either device wins over any score taken before it; scores taken after it still count.
+    const reset = Object.assign({}, R.reset);
+    for (const [k, t] of Object.entries(L.reset || {})) reset[k] = Math.max(reset[k] || 0, t || 0);
+    const best = {}, bestT = {};
+    for (const k of new Set([...Object.keys(L.best || {}), ...Object.keys(R.best || {})])) {
+      for (const S of [L, R]) {
+        const v = (S.best || {})[k], t = (S.bestT || {})[k] || 0;
+        if (v == null || (reset[k] != null && t <= reset[k])) continue;
+        best[k] = best[k] == null ? v : Math.max(best[k], v);
+        bestT[k] = Math.max(bestT[k] || 0, t);
+      }
+    }
 
     const seen = new Set(), log = [];
     for (const e of [...(L.log || []), ...(R.log || [])]) {
@@ -68,7 +78,7 @@
     for (let d = lastDay; d && days.has(d); d = dayBefore(d)) run++;
     const streak = Math.max(run, L.lastDay === lastDay ? L.streak || 0 : 0, R.lastDay === lastDay ? R.streak || 0 : 0);
 
-    return { epoch: le, stars, starsBy, best, plan, planT, streak, lastDay, log, starsBase: stars };
+    return { epoch: le, stars, starsBy, best, bestT, reset, plan, planT, streak, lastDay, log, starsBase: stars };
   }
 
   async function findGist() {
@@ -137,7 +147,7 @@
   // A reset or restored backup must win over the online copy, not merge with it.
   A.newEpoch = () => { A.state.epoch = Date.now(); A.state.starsBy = {}; A.state.starsBase = 0; };
   A.resetProgress = () => {
-    Object.assign(A.state, { stars: 0, starsBy: {}, best: {}, plan: {}, planT: {}, streak: 0, lastDay: '', log: [] });
+    Object.assign(A.state, { stars: 0, starsBy: {}, best: {}, bestT: {}, reset: {}, plan: {}, planT: {}, streak: 0, lastDay: '', log: [] });
     A.newEpoch(); saveLocal();
     if (token()) syncNow().finally(() => location.reload()); else location.reload();
   };

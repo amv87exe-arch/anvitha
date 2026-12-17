@@ -695,7 +695,7 @@
         h('div', { class: 'learn' }, t.learn ? t.learn() : h('div', { class: 'panel' }, h('h3', {}, '🎲 Everything together'), h('p', {}, 'This station mixes questions from every other station, like a real school test. Try it after a few stations are lit.'))),
         h('aside', { class: 'side' },
           h('div', { class: 'panel practice' }, h('h3', {}, '🎯 Ride the quiz'), h('p', { class: 'sub' }, '10 questions. Score 8 or more to light this station.'),
-            A.levelPicker(), h('a', { class: 'btn big', href: `#/math/${t.id}/quiz` }, 'Start ▶')),
+            A.levelPicker(), h('a', { class: 'btn big', href: `#/math/${t.id}/quiz` }, 'Start ▶'), A.resetBtn('math-' + t.id, t.title)),
           h('div', { class: 'panel hops' },
             prev ? h('a', { href: `#/math/${prev.id}` }, h('small', {}, '← Previous'), h('b', {}, prev.title)) : h('span'),
             nxt ? h('a', { href: `#/math/${nxt.id}` }, h('small', {}, 'Next →'), h('b', {}, nxt.title)) : h('span')))));
