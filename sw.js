@@ -1,7 +1,7 @@
 // Offline support: app files are cached on install; Google Fonts are cached the first time they load.
-const VERSION = 'line-home-v35';
-const SHELL = ['./', 'index.html', 'style.css', 'core.js', 'math.js', 'math4.js', 'langdata.js', 'lang.js', 'hindi4.js', 'kannada4.js', 'subjects3.js', 'learn.js', 'learn-science.js', 'learn-english.js', 'learn-gk.js', 'learn-evs.js', 'subjects4.js', 'games.js', 'sync.js', 'main.js',
-  'assets/anvitha.jpg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
+const VERSION = 'line-home-v36';
+const SHELL = ['./', 'index.html', 'styles/style.css', 'scripts/core.js', 'scripts/math.js', 'scripts/math4.js', 'scripts/langdata.js', 'scripts/lang.js', 'scripts/hindi4.js', 'scripts/kannada4.js', 'scripts/subjects3.js', 'scripts/learn.js', 'scripts/learn-science.js', 'scripts/learn-english.js', 'scripts/learn-gk.js', 'scripts/learn-evs.js', 'scripts/subjects4.js', 'scripts/games.js', 'scripts/sync.js', 'scripts/main.js',
+  'assets/anvitha.jpg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png', 'assets/apple-touch-icon.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' skips the browser's HTTP cache so a new version never stores stale files
