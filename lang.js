@@ -296,9 +296,11 @@
     kn: [['alphabet', '🔤 Alphabet'], ['matra', '🧩 Kagunita'], ['ottu', '🔗 Ottu'], ['words', '🖼️ Words'], ['verbs', '🏃 Actions'], ['numbers', '🔢 1–50'], ['grammar', '✏️ Grammar'], ['days', '📅 Days'], ['sentences', '💬 Sentences'], ['read', '📜 Reading'], ['quiz', '🎯 All quizzes']],
     hi: [['alphabet', '🔤 Alphabet'], ['matra', '🧩 Matras'], ['bindu', '🌙 ं ँ'], ['joined', '🔗 Joined'], ['words', '🖼️ Words'], ['numbers', '🔢 1–50'], ['grammar', '✏️ Grammar'], ['sentences', '💬 Sentences'], ['read', '📜 Reading'], ['quiz', '🎯 All quizzes']]
   };
-  const gens = c => { const all = ALL(c), g = {}; STATIONS[c.key].forEach(s => { if (all[s[0]]) g[s[0]] = all[s[0]]; }); return g; };
+  const gens = c => { const all = ALL(c), g = {}; STATIONS[c.key].forEach(s => { if (all[s[0]]) g[s[0]] = all[s[0]]; }); if (c.key === 'hi' && A.hi4) Object.assign(g, A.hi4.gens(c)); return g; };
+  /* the quizzes that belong to the grade currently chosen on this line */
+  const gradeGens = c => Object.fromEntries(Object.entries(gens(c)).filter(([k]) => c.key !== 'hi' || k.startsWith('c4') === (A.grade('hi') === 4)));
 
-  A.langStations = k => STATIONS[k].map(([q, page, title, short, local, desc]) => ({ key: `${k}-${q}`, quiz: q, page, title, short, local, desc, href: `#/${k}/${page}` }));
+  A.langStations = (k, g = A.grade(k)) => k === 'hi' && g === 4 && A.hi4 ? A.hi4.stations() : STATIONS[k].map(([q, page, title, short, local, desc]) => ({ key: `${k}-${q}`, quiz: q, page, title, short, local, desc, href: `#/${k}/${page}` }));
 
   const practiceBar = (c, qs) => {
     const G = gens(c), list = qs.filter(q => G[q]);
@@ -314,12 +316,14 @@
   const hub = (root, c) => {
     const st = A.langStations(c.key), ids = st.map(s => s.key);
     const next = st.find(s => A.status(s.key) !== 'done') || st[st.length - 1];
-    const code = c.key === 'kn' ? 'ಕ' : 'क';
+    const code = c.key === 'kn' ? 'ಕ' : 'क', g4 = c.key === 'hi' && A.grade('hi') === 4;
     const intro = c.key === 'kn'
       ? `${c.greeting}  Kannada is taught in Bengaluru ICSE schools as a language she is just starting to read, so this line goes from sounds she knows to ottu, grammar and short stories.`
-      : `${c.greeting}  Hindi is the ICSE second language, so this line follows the Class 3 book: matras, bindu, joined letters, grammar (वचन, लिंग, शब्द-भेद) and unseen passages.`;
+      : g4 ? `${c.greeting}  Class 4 Hindi: संज्ञा, सर्वनाम, विशेषण and काल in depth, मुहावरे, one word for many, spelling, punctuation, numbers to 100 and longer unseen passages.`
+        : `${c.greeting}  Hindi is the ICSE second language, so this line follows the Class 3 book: matras, bindu, joined letters, grammar (वचन, लिंग, शब्द-भेद) and unseen passages.`;
     root.append(
       A.lineHead(c.key, code, `${c.eng} line`, c.name, intro, ids),
+      c.key === 'hi' ? A.gradeSwitch('hi', g4 ? 'Class 4 is what her Bengaluru class will study from June 2027. Keep the Class 3 pages for revision.' : 'Class 3 is the bridge until April. Switch to Class 4 once most of these stations are lit.') : null,
       h('div', { class: 'split' },
         h('ol', { class: 'strip' }, st.map(s => h('li', { class: 'stop ' + A.status(s.key) + (s === next ? ' here' : '') },
           h('a', { href: s.href },
@@ -334,7 +338,7 @@
             h('a', { class: 'gamelink', href: `#/${c.key}/match` }, h('span', {}, '🃏'), h('b', {}, 'Memory match'), h('small', {}, 'Find the word that goes with each picture')),
             h('a', { class: 'gamelink', href: `#/${c.key}/build` }, h('span', {}, '🧱'), h('b', {}, 'Word builder'), h('small', {}, 'Put the letter tiles in the right order'))),
           h('div', { class: 'panel' }, h('h3', {}, '📚 All pages'),
-            h('div', { class: 'pagelinks' }, PAGES[c.key].map(([id, t]) => h('a', { href: `#/${c.key}/${id}` }, t)))),
+            h('div', { class: 'pagelinks' }, g4 ? [...A.hi4.topics().map(([id, t]) => h('a', { href: `#/hi/c4/${id}` }, t)), h('a', { href: '#/hi/quiz' }, '🎯 All quizzes')] : PAGES[c.key].map(([id, t]) => h('a', { href: `#/${c.key}/${id}` }, t)))),
           h('p', { class: 'note' }, `🔊 No ${c.eng} voice? Microsoft Edge has natural ${c.eng} voices. Or add the language in Windows Settings → Time & language → Speech.`))));
   };
 
@@ -481,10 +485,10 @@
     const G = gens(c);
     if (p[0] && G[p[0]]) {
       const g = G[p[0]], st = STATIONS[c.key].find(s => s[0] === p[0]);
-      return A.runQuiz(root, { title: `${g.icon} ${g.title}`, key: `${c.key}-${p[0]}`, gen: g.gen, onExit: () => { location.hash = `#/${c.key}/${st ? st[1] : 'quiz'}`; } });
+      return A.runQuiz(root, { title: `${g.icon} ${g.title}`, key: `${c.key}-${p[0]}`, gen: g.gen, onExit: () => { location.hash = p[0].startsWith('c4') ? `#/hi/c4/${p[0].slice(2)}` : `#/${c.key}/${st ? st[1] : 'quiz'}`; } });
     }
     root.append(back(c, 'All quizzes'), h('h1', {}, '🎯 All quizzes'), h('p', { class: 'sub' }, 'Each quiz has 10 questions. Score 8 or more to master it and light its station.'),
-      h('div', { class: 'qlinks big' }, Object.entries(G).map(([k, g]) => h('a', { class: 'qlink', href: `#/${c.key}/quiz/${k}` }, h('span', { 'aria-hidden': 'true' }, g.icon), h('b', {}, g.title), A.stopBadge(`${c.key}-${k}`)))));
+      h('div', { class: 'qlinks big' }, Object.entries(gradeGens(c)).map(([k, g]) => h('a', { class: 'qlink', href: `#/${c.key}/quiz/${k}` }, h('span', { 'aria-hidden': 'true' }, g.icon), h('b', {}, g.title), A.stopBadge(`${c.key}-${k}`)))));
   };
 
   const TITLES = { alphabet: 'Alphabet', matra: 'Vowel signs', words: 'Words', numbers: 'Numbers 1–50', sentences: 'Sentences', grammar: 'Grammar', quiz: 'Quizzes', ottu: 'Ottu', verbs: 'Action words', days: 'Days & festivals', read: 'Reading', bindu: 'Bindu', joined: 'Joined letters' };
@@ -495,6 +499,7 @@
     A.routes[k] = (root, p) => {
       const c = A.LANGS[k];
       if (A.langGames && A.langGames[p[0]]) return A.langGames[p[0]](root, c);
+      if (k === 'hi' && p[0] === 'c4' && A.hi4) return A.hi4.page(root, c, p.slice(1));
       const f = PAGES[k].some(x => x[0] === p[0]) ? pages[p[0]] : null;
       if (!f) return hub(root, c);
       f(root, c, p.slice(1));
@@ -505,5 +510,5 @@
   A.langGens = k => gens(A.LANGS[k]);
   A.langItems = k => allItems(A.LANGS[k]);
   A.langQuizKeys = k => Object.keys(gens(A.LANGS[k])).map(x => `${k}-${x}`);
-  A.langMixed = k => { const arr = Object.values(gens(A.LANGS[k])).filter(g => g.title !== 'Listen → letter'); return () => pick(arr).gen(); };
+  A.langMixed = k => { const arr = Object.values(gradeGens(A.LANGS[k])).filter(g => g.title !== 'Listen → letter'); return () => pick(arr).gen(); };
 })();

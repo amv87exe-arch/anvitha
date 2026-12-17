@@ -47,10 +47,11 @@
     kn: { name: 'Kannada', bullet: 'ಕ', color: '#ffb020' },
     hi: { name: 'Hindi', bullet: 'क', color: '#1fc58e' }
   };
-  const stationsOf = k => k === 'math'
-    ? A.mathTopics.map(t => ({ key: 'math-' + t.id, title: t.title, short: t.short, href: `#/math/${t.id}`, quiz: `#/math/${t.id}/quiz`, icon: t.icon }))
-    : A.langStations(k).map(s => ({ key: s.key, title: s.title, short: s.short || s.title, local: s.local, href: s.href, quiz: `#/${k}/quiz/${s.quiz}` }));
-  const allStations = () => Object.fromEntries(['math', 'kn', 'hi'].flatMap(k => stationsOf(k).map(s => [s.key, { ...s, line: k }])));
+  /* g = 3 or 4 picks a grade; leave it out for the grade chosen on that line */
+  const stationsOf = (k, g) => k === 'math'
+    ? (g ? (g === 4 ? A.math4Topics || [] : A.mathTopics) : A.mathList()).map(t => ({ key: 'math-' + t.id, title: t.title, short: t.short, href: `#/math/${t.id}`, quiz: `#/math/${t.id}/quiz`, icon: t.icon }))
+    : A.langStations(k, g || A.grade(k)).map(s => ({ key: s.key, title: s.title, short: s.short || s.title, local: s.local, href: s.href, quiz: `#/${k}/quiz/${s.quiz}` }));
+  const allStations = () => Object.fromEntries(['math', 'kn', 'hi'].flatMap(k => [3, 4].flatMap(g => stationsOf(k, g).map(s => [s.key, { ...s, line: k }]))));
   const nextOf = st => st.find(s => A.status(s.key) !== 'done') || st[st.length - 1];
   const doneToday = s => A.state.log.some(e => e.key === 'daily-' + s && A.dayStr(new Date(e.t)) === A.dayStr(new Date()));
 
@@ -205,6 +206,42 @@
     ]
   };
 
+  /* ICSE Class 4: what her Bengaluru class studies from June 2027 */
+  const SYL4 = {
+    math: [
+      ['Large numbers', '5- and 6-digit numbers, lakhs, Indian and international place value and commas, number names, compare and order, rounding to 10/100/1000', ['math-c4-numbers'], 'Write her phone-style numbers both ways: 4,25,086 (India) and 425,086 (international). Italy’s 425.086 is the same number again.'],
+      ['Roman numerals', 'I to C (1–100), rules of repeating, adding and subtracting', ['math-c4-numbers'], 'Spot them on clock faces, book chapters and movie credits.'],
+      ['Addition & subtraction', 'Up to 6 digits, borrowing across zeros, estimating to the nearest 10/100/1000, missing numbers, word problems', ['math-c4-addsub'], 'Ask her to estimate first, then calculate, then check the answer is close.'],
+      ['Multiplication', '× 10/100/1000, 4-digit × 1-digit, 2- and 3-digit × 2-digit, properties, unitary method', ['math-c4-mult'], 'Lattice or column method both work. Indian books show the 0 placeholder in the second row.'],
+      ['Division', 'Long division: 4-digit ÷ 1-digit, ÷ 2-digit, quotient and remainder, checking (Q × D + R), ÷ 10/100/1000', ['math-c4-div'], 'The Indian layout puts the divisor on the left with a bracket. Use the step-by-step widget, then do 2 on paper daily.'],
+      ['Factors & multiples', 'Factors, multiples, prime and composite, divisibility rules for 2, 3, 5, 9, 10, simple HCF and LCM', ['math-c4-factors'], 'Make factor rainbows: pair factors joined by arcs.'],
+      ['Fractions', 'Equivalent fractions, simplest form, like fractions + and −, compare, mixed and improper fractions, fraction of a number', ['math-c4-frac'], 'Fold paper strips into halves, quarters and eighths to see equivalents.'],
+      ['Decimals', 'Tenths and hundredths, place value, compare, add and subtract, money and length as decimals', ['math-c4-dec'], 'Italy writes 3,5 and India writes 3.5. Expect her to use a comma at first.'],
+      ['Measurement & money', 'km–m, m–cm, kg–g, L–mL conversions, mixed units, bills and money sums', ['math-c4-measure'], 'Read food labels and shop bills together. Same metric units as Italy.'],
+      ['Time & calendar', '24-hour clock, a.m./p.m. conversion, time taken, hours/minutes/seconds, leap years, calendar sums', ['math-c4-time'], 'Railway timetables use the 24-hour clock, which she already knows from Italy.'],
+      ['Geometry', 'Angles (acute, right, obtuse, straight), circle parts (centre, radius, diameter, chord), polygons, symmetry, nets', ['math-c4-geo'], 'Use a set square or a folded paper corner as a right-angle tester.'],
+      ['Perimeter & area', 'Perimeter of rectangles, squares and polygons; area by counting squares and by length × breadth; fencing and tiling problems', ['math-c4-area'], 'Measure a room or a table and find its perimeter and area.'],
+      ['Data handling', 'Reading and drawing bar graphs with a scale, most/least, totals, differences', ['math-c4-data'], 'Collect data (family heights, rainy days) and draw a bar graph on squared paper.'],
+      ['Revision test', 'Mixed questions from every chapter', ['math-c4-mixed'], 'One mixed test a week shows which chapters need another look.']
+    ],
+    hi: [
+      ['संज्ञा के भेद · Kinds of nouns', 'व्यक्तिवाचक, जातिवाचक, भाववाचक; making भाववाचक संज्ञा (मीठा → मिठास)', ['hi-c4sangya'], 'Ask her to name one person, one kind of thing and one feeling in each sentence she reads.'],
+      ['सर्वनाम · Pronouns', 'मैं, तुम, आप, वह, हम, वे; मेरा, तुम्हारा, उसका; matching the verb (हूँ, हो, है, हैं)', ['hi-c4sarv'], 'Practise आप with elders: it is what she will use with teachers.'],
+      ['विशेषण · Adjectives', 'Finding विशेषण and विशेष्य; making adjectives (भूख → भूखा, दया → दयालु)', ['hi-c4vish'], 'Describe a fruit together with three विशेषण: लाल, मीठा, रसीला.'],
+      ['काल · Tenses', 'भूतकाल, वर्तमान काल, भविष्यत् काल; changing a sentence from one tense to another', ['hi-c4kaal'], 'At dinner: what did you do (भूत), what are you doing (वर्तमान), what will you do tomorrow (भविष्यत्)?'],
+      ['अनेक शब्दों के लिए एक शब्द', 'One word for a phrase: किसान, दर्ज़ी, पुस्तकालय, निडर…', ['hi-c4ek'], 'Make it a guessing game: you say the phrase, she says the word.'],
+      ['मुहावरे · Idioms', '15 common idioms with meaning and use in a sentence', ['hi-c4muh'], 'One idiom a day, used in a sentence about her own day.'],
+      ['पर्यायवाची · Synonyms', 'Two synonyms each for आग, नदी, पहाड़, राजा, कमल…', ['hi-c4syn'], 'Learn in pairs and write them in a word notebook.'],
+      ['विलोम शब्द · Opposites', 'आशा–निराशा, लाभ–हानि; prefixes अ-, अन-, नि-, वि-', ['hi-c4opp'], 'Notice how many opposites just add a prefix.'],
+      ['शुद्ध वर्तनी · Spelling', 'Common mistakes: इ / ई, उ / ऊ, joined letters, र्', ['hi-c4spell'], 'Weekly 10-word dictation, as in Indian schools.'],
+      ['विराम चिह्न · Punctuation', '। ? ! , “ ” - and where they go', ['hi-c4viram'], 'Read a passage aloud, pausing at every mark.'],
+      ['गिनती 51–100 · Numbers', 'Number names इक्यावन to सौ, Hindi numerals', ['hi-c4num'], 'Ten new numbers a week. The 9s (उनसठ, उनहत्तर…) mean one less than the next ten.'],
+      ['अपठित गद्यांश · Unseen passage', 'Longer passages with factual and grammar questions', ['hi-c4read'], 'She underlines the line where each answer is found.'],
+      ['पत्र और अनुच्छेद लेखन · Letter & paragraph', 'Informal letter to a friend; paragraph of 6–8 lines on a familiar topic', [], 'Write a short letter to an Italian friend in Hindi about the move.'],
+      ['चित्र वर्णन · Picture description', '5–6 sentences about a picture', [], 'She speaks first, then writes; check matras afterwards.']
+    ]
+  };
+
   const statusOf = keys => {
     if (!keys.length) return ['offline', 'Teach offline'];
     const s = keys.map(A.status);
@@ -238,19 +275,21 @@
       const scored = st.filter(s => A.state.best[s.key] != null), avg = scored.length ? (scored.reduce((a, s) => a + A.state.best[s.key], 0) / scored.length).toFixed(1) : '–';
       const nx = nextOf(st);
       return h('tr', { class: k },
-        h('th', { scope: 'row' }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`),
+        h('th', { scope: 'row' }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`, ' ', h('small', { class: 'gtag' }, k === 'kn' ? 'Beginner' : `Class ${A.grade(k)}`)),
         h('td', {}, h('div', { class: 'meter' }, h('i', { style: `width:${lit / st.length * 100}%` })), h('small', {}, `${lit} mastered · ${tried} practising · ${st.length - lit - tried} not started`)),
         h('td', { class: 'num' }, avg),
         h('td', {}, h('a', { href: nx.href }, nx.title)));
     });
 
-    let tab = 'math';
+    let tab = 'math', sg = A.grade('math');
     const sylBox = h('div');
     const paintSyl = () => {
-      const rows = SYL[tab];
+      const has4 = tab !== 'kn', g = has4 ? sg : 3;
+      const rows = g === 4 ? SYL4[tab] : SYL[tab];
       const counts = rows.reduce((a, r) => (a[statusOf(r[2])[0]]++, a), { done: 0, tried: 0, new: 0, offline: 0 });
       sylBox.replaceChildren(
-        h('div', { class: 'tabs noprint', role: 'tablist' }, ['math', 'kn', 'hi'].map(k => h('button', { role: 'tab', 'aria-selected': String(k === tab), class: (k === tab ? 'on ' : '') + k, onclick: () => { tab = k; paintSyl(); } }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`))),
+        h('div', { class: 'tabs noprint', role: 'tablist' }, ['math', 'kn', 'hi'].map(k => h('button', { role: 'tab', 'aria-selected': String(k === tab), class: (k === tab ? 'on ' : '') + k, onclick: () => { tab = k; if (k !== 'kn') sg = A.grade(k); paintSyl(); } }, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${LINE[k].name}`))),
+        has4 ? h('div', { class: 'gradesw onpanel noprint', role: 'group', 'aria-label': 'Class' }, [3, 4].map(n => h('button', { class: n === g ? 'on' : '', 'aria-pressed': String(n === g), onclick: () => { sg = n; paintSyl(); } }, `Class ${n}`))) : h('p', { class: 'sub' }, 'Kannada has one beginner track for now: it is her third language and most children from abroad start here.'),
         h('p', { class: 'sylsum' }, h('span', { class: 'st done' }, `${counts.done} mastered`), h('span', { class: 'st tried' }, `${counts.tried} in progress`), h('span', { class: 'st new' }, `${counts.new} not started`), h('span', { class: 'st offline' }, `${counts.offline} teach offline`)),
         h('div', { class: 'tablewrap' }, h('table', { class: 'syl' },
           h('thead', {}, h('tr', {}, h('th', {}, 'Chapter'), h('th', {}, 'What’s in it'), h('th', {}, 'Practise here'), h('th', {}, 'Status'), h('th', {}, 'How to teach it'))),
@@ -294,15 +333,16 @@
 
     root.append(
       h('header', { class: 'crhead' },
-        h('div', {}, h('h1', {}, 'Control room'), h('p', { class: 'lead' }, 'Everything you need to teach Anvitha before April: where she is, what the ICSE Class 3 books expect, what to do this week, and how she has been doing.')),
+        h('div', {}, h('h1', {}, 'Control room'), h('p', { class: 'lead' }, 'Everything you need to teach Anvitha before April: where she is, what ICSE Class 3 expects (the bridge) and what Class 4 will bring from June 2027, what to do this week, and how she has been doing.')),
         h('div', { class: 'row noprint' }, h('button', { class: 'btn', onclick: () => print() }, '🖨️ Print report'), h('a', { class: 'btn alt', href: '#/worksheet' }, 'Worksheet maker'))),
       board,
       h('section', { class: 'panel' }, h('h2', {}, 'Lines at a glance'),
         h('div', { class: 'tablewrap' }, h('table', { class: 'lines' }, h('thead', {}, h('tr', {}, h('th', {}, 'Line'), h('th', {}, 'Stations'), h('th', {}, 'Average best'), h('th', {}, 'Next stop'))), h('tbody', {}, lineRows)))),
-      h('section', { class: 'panel' }, h('h2', {}, 'ICSE Class 3 syllabus map'),
-        h('p', { class: 'sub' }, 'Each chapter, what Class 3 covers, where to practise it here, and how she is doing. "Teach offline" chapters need a notebook or the school book.'),
+      h('section', { class: 'panel' }, h('h2', {}, 'ICSE syllabus map'),
+        h('p', { class: 'sub' }, 'Each chapter, what that class covers, where to practise it here, and how she is doing. "Teach offline" chapters need a notebook or the school book.'),
         sylBox,
-        h('p', { class: 'note' }, 'CISCE gives only a suggested framework for primary classes. Each ICSE school picks its own textbooks and chapter order. Ask the Bengaluru school for the Class 3 book list as early as you can and compare it with this map.')),
+        h('p', { class: 'note' }, 'CISCE gives only a suggested framework for primary classes. Each ICSE school picks its own textbooks and chapter order. Ask the Bengaluru school for the Class 4 book list as early as you can and compare it with this map.')),
+      levelPanel(),
       h('div', { class: 'twocol' },
         h('section', { class: 'panel' }, h('h2', {}, 'Needs more practice'),
           weak.length ? h('ul', { class: 'weak' }, weak.map(s => h('li', { class: s.line },
@@ -337,8 +377,8 @@
               h('li', {}, 'Speak only Kannada or Hindi at one meal each day.'))),
           h('div', {}, h('h3', {}, 'Italy → India differences'),
             h('ul', {},
-              h('li', {}, 'Numbers: Italy writes 4.321 and 3,5. India writes 4,321 and 3.5. Later classes use lakhs (1,00,000).'),
-              h('li', {}, 'Time: Italy uses the 24-hour clock (15:30). Class 3 in India uses 3:30 p.m.'),
+              h('li', {}, 'Numbers: Italy writes 4.321 and 3,5. India writes 4,321 and 3.5. Class 4 uses lakhs with Indian commas: 1,00,000. Typed answers here accept any of these.'),
+              h('li', {}, 'Time: Italy uses the 24-hour clock (15:30). Class 3 in India uses 3:30 p.m.; Class 4 teaches converting between the two, so her Italian habit helps.'),
               h('li', {}, 'Division is laid out differently on paper. Use the method in her new school’s book.'),
               h('li', {}, 'Money changes from € and cents to ₹ and paise (₹1 = 100 paise).'),
               h('li', {}, 'Metric units and day/month/year dates are the same in both countries.'),
@@ -352,6 +392,20 @@
           h('label', { class: 'btn alt' }, '📂 Restore backup', importInput),
           h('button', { class: 'btn danger', onclick: () => { if (confirm('Delete all stars, scores, activity and plan ticks on every synced device? This cannot be undone. Save a backup first if unsure.')) A.resetProgress(); } }, '🗑️ Reset all progress'))));
   };
+
+  function levelPanel() {
+    const row = (k, title, what, levels) => h('div', { class: 'lvlcard ' + k },
+      h('h3', {}, h('span', { class: 'linebullet sm', 'aria-hidden': 'true' }, LINE[k].bullet), ` ${title}`), h('p', {}, what),
+      levels ? h('dl', {}, levels.map(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])) : null);
+    return h('section', { class: 'panel levels' }, h('h2', {}, 'What level is this material?'),
+      h('p', { class: 'sub' }, 'Anvitha (born May 2018) joins Class 4 in Bengaluru in June 2027. Each line has a Class 3 / Class 4 switch at the top, so you choose. The switch is set per device; quiz scores still sync.'),
+      h('div', { class: 'cols3' },
+        row('math', 'Maths', 'Class 3 (14 stations) is the bridge: it fills gaps between the Italian terza and Indian Class 3. Class 4 (13 stations) is next year: lakhs, long division, factors, decimals, angles, area, bar graphs.',
+          [['Easy', 'one class below (revision)'], ['Medium', 'core of the chosen class'], ['Hard', 'top of the chosen class, exam-style']]),
+        row('hi', 'Hindi', 'Class 3 (14 stations): letters, matras, joined letters, वचन, लिंग, शब्द-भेद, short passages. Class 4 (12 stations): संज्ञा and सर्वनाम in depth, विशेषण, काल, मुहावरे, one word for many, spelling, punctuation, 51–100, longer passages.'),
+        row('kn', 'Kannada', 'Beginner level (about Class 1–2 Kannada as a third language): letters, kagunita, ottu, words, numbers to 50, simple sentences and stories. Ask the school whether she joins a beginner Kannada group.')),
+      h('p', { class: 'note' }, 'Suggested order: finish the Class 3 lines by February, then switch Maths and Hindi to Class 4 for March and April.'));
+  }
 
   function syncPanel() {
     const S = A.sync, on = S.status !== 'off';

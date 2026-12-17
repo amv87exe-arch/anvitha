@@ -635,8 +635,11 @@
     { id: 'word', icon: '📖', title: 'Word Problems', short: 'Stories', kn: 'ಕಥಾ ಲೆಕ್ಕಗಳು', hi: 'कहानी वाले सवाल', unit: 'Story sums: pick + − × ÷ from clue words', learn: learnWord, gen: wordProblem },
     { id: 'mixed', icon: '🎲', title: 'Mixed Challenge', short: 'Mixed', kn: 'ಮಿಶ್ರ ಸವಾಲು', hi: 'मिश्रित चुनौती', unit: 'Everything together, like a school test', learn: null, gen: genMixed }
   ];
-  A.mathGen = genMixed;
-  const topicOf = id => A.mathTopics.find(t => t.id === id);
+  A.mathGen = () => (A.grade('math') === 4 && A.math4Gen ? A.math4Gen : genMixed)();
+  A.mathList = () => (A.grade('math') === 4 && A.math4Topics ? A.math4Topics : A.mathTopics);
+  A.mathKit = { Q, C, L, lvl, fromTypes, uniq, rs, mcm, pieSVG, clockSVG, shapeSVG, toRoman, NAMES, THINGS, DAYS, MONTHS, ordShort, tallySVG };
+  const listOf = t => (A.math4Topics && A.math4Topics.includes(t) ? A.math4Topics : A.mathTopics);
+  const topicOf = id => A.mathTopics.find(t => t.id === id) || (A.math4Topics || []).find(t => t.id === id);
 
   const STAT = { new: 'Not visited', tried: 'Keep practising', done: 'Mastered' };
   A.stopBadge = id => { const s = A.status(id), b = A.state.best[id]; return h('span', { class: 'badge ' + s }, s === 'new' ? STAT.new : `${STAT[s]} · ${b}/10`); };
@@ -653,12 +656,14 @@
 
   A.routes.math = (root, p) => {
     if (!p[0]) {
-      const ids = A.mathTopics.map(t => 'math-' + t.id);
-      const next = topicOf((A.nextStop(ids) || 'math-mixed').slice(5));
+      const list = A.mathList(), g4 = list !== A.mathTopics;
+      const ids = list.map(t => 'math-' + t.id);
+      const next = topicOf((A.nextStop(ids) || ids[ids.length - 1]).slice(5));
       root.append(
-        A.lineHead('math', 'M', 'Maths line', 'ಗಣಿತ · गणित', 'ICSE Class 3. Learn at each station, then ride the 10-question quiz. 8 or more lights the station.', ids),
+        A.lineHead('math', 'M', 'Maths line', 'ಗಣಿತ · गणित', g4 ? 'ICSE Class 4 preview: lakhs, long division, factors, decimals, angles and area. Learn at each station, then ride the 10-question quiz.' : 'ICSE Class 3 bridge. Learn at each station, then ride the 10-question quiz. 8 or more lights the station.', ids),
+        A.gradeSwitch('math', g4 ? 'Class 4 is what her Bengaluru class will study from June 2027. Finish the Class 3 line first, then start here.' : 'Class 3 is the bridge until April. Switch to Class 4 once most of these stations are lit.'),
         h('div', { class: 'split' },
-          h('ol', { class: 'strip' }, A.mathTopics.map(t => h('li', { class: 'stop ' + A.status('math-' + t.id) + (t === next ? ' here' : '') },
+          h('ol', { class: 'strip' }, list.map(t => h('li', { class: 'stop ' + A.status('math-' + t.id) + (t === next ? ' here' : '') },
             h('a', { href: `#/math/${t.id}` },
               h('span', { class: 'dot', 'aria-hidden': 'true' }),
               h('span', { class: 'sname' }, h('b', {}, `${t.icon} ${t.title}`), h('small', {}, t.unit)),
@@ -678,9 +683,9 @@
     const t = topicOf(p[0]); if (!t) return A.go('math');
     const back = () => { location.hash = `#/math/${t.id}`; };
     if (p[1] === 'quiz') { A.runQuiz(root, { title: `${t.icon} ${t.title}`, key: 'math-' + t.id, gen: t.gen, onExit: back }); return; }
-    const idx = A.mathTopics.indexOf(t), prev = A.mathTopics[idx - 1], nxt = A.mathTopics[idx + 1];
+    const L4 = listOf(t), idx = L4.indexOf(t), prev = L4[idx - 1], nxt = L4[idx + 1];
     root.append(
-      h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { href: '#/math' }, 'Maths line'), h('span', {}, '›'), h('span', {}, t.title)),
+      h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { href: '#/math' }, 'Maths line'), h('span', {}, '›'), L4 !== A.mathTopics ? h('span', { class: 'gtag' }, 'Class 4') : null, h('span', {}, t.title)),
       h('header', { class: 'stationhead' },
         h('span', { class: 'sicon', 'aria-hidden': 'true' }, t.icon),
         h('div', {}, h('h1', {}, t.title), h('p', { class: 'sub' }, t.unit),
@@ -699,7 +704,7 @@
   /* ---------- printable worksheet ---------- */
   A.routes.worksheet = (root) => {
     const sheet = h('div', { class: 'ws' });
-    let tid = 'addsub', n = 20;
+    let tid = A.grade('math') === 4 && A.math4Topics ? 'c4-addsub' : 'addsub', n = 20;
     const draw = () => {
       const t = topicOf(tid), qs = [], seen = new Set();
       let g = 0; while (qs.length < n && g++ < 400) { const q = t.gen(); const k = q.prompt + (q.promptHtml || ''); if (!seen.has(k)) { seen.add(k); qs.push(q); } }
@@ -711,7 +716,9 @@
     };
     root.append(h('div', { class: 'noprint' }, h('h1', {}, '🖨️ Worksheet maker'),
       h('div', { class: 'row' },
-        h('select', { class: 'mini', style: 'width:auto', onchange: e => { tid = e.target.value; draw(); } }, A.mathTopics.map(t => h('option', { value: t.id, selected: t.id === tid }, t.title))),
+        h('select', { class: 'mini', style: 'width:auto', onchange: e => { tid = e.target.value; draw(); } },
+          h('optgroup', { label: 'Class 3' }, A.mathTopics.map(t => h('option', { value: t.id, selected: t.id === tid }, t.title))),
+          A.math4Topics ? h('optgroup', { label: 'Class 4' }, A.math4Topics.map(t => h('option', { value: t.id, selected: t.id === tid }, t.title))) : null),
         A.levelPicker(draw),
         h('button', { class: 'btn alt sm', onclick: draw }, '🔄 New questions'),
         h('button', { class: 'btn alt sm', onclick: () => document.getElementById('app').classList.toggle('showkey') }, '🔑 Show/hide answers'),

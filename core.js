@@ -37,8 +37,10 @@ for (const m of ['append', 'replaceChildren']) {
 const KEY = 'anvitha-study-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
-A.state = Object.assign({ stars: 0, best: {}, plan: {}, streak: 0, lastDay: '', sound: true, level: 2, log: [] }, saved);
+A.state = Object.assign({ stars: 0, best: {}, plan: {}, streak: 0, lastDay: '', sound: true, level: 2, log: [], grade: { math: 3, hi: 3 } }, saved);
 if (!Array.isArray(A.state.log)) A.state.log = [];
+if (!A.state.grade || typeof A.state.grade !== 'object') A.state.grade = { math: 3, hi: 3 };
+A.grade = line => (A.state.grade[line] === 4 ? 4 : 3);
 A.save = () => { try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) { /* ignore */ } };
 
 const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -136,8 +138,40 @@ A.words = n => {
   if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
   return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' and ' + A.words(n % 100) : '');
 };
+// Indian system as written in ICSE Class 4 books: lakh, thousand, hundred, no "and".
+A.wordsIN = n => {
+  if (n === 0) return 'zero';
+  const two = x => x < 20 ? ONES[x] : TENS[Math.floor(x / 10)] + (x % 10 ? '-' + ONES[x % 10] : '');
+  const out = [];
+  const cr = Math.floor(n / 1e7), lk = Math.floor(n / 1e5) % 100, th = Math.floor(n / 1000) % 100, hu = Math.floor(n / 100) % 10, rest = n % 100;
+  if (cr) out.push(two(cr) + ' crore');
+  if (lk) out.push(two(lk) + ' lakh');
+  if (th) out.push(two(th) + ' thousand');
+  if (hu) out.push(ONES[hu] + ' hundred');
+  if (rest) out.push(two(rest));
+  return out.join(' ');
+};
+A.wordsINTL = n => {
+  if (n === 0) return 'zero';
+  const three = x => { const p = []; if (x >= 100) p.push(ONES[Math.floor(x / 100)] + ' hundred'); const r = x % 100; if (r) p.push(r < 20 ? ONES[r] : TENS[Math.floor(r / 10)] + (r % 10 ? '-' + ONES[r % 10] : '')); return p.join(' '); };
+  const out = [], m = Math.floor(n / 1e6), t = Math.floor(n / 1000) % 1000, r = n % 1000;
+  if (m) out.push(three(m) + ' million');
+  if (t) out.push(three(t) + ' thousand');
+  if (r) out.push(three(r));
+  return out.join(' ');
+};
+A.commaIN = n => n.toLocaleString('en-IN');
+A.commaINTL = n => n.toLocaleString('en-US');
 
 /* ---------- quiz engine ---------- */
+// Accept 1,25,000 / 125 000 for 125000, and the Italian decimal comma 3,5 for 3.5.
+A.sameAnswer = (v, a) => {
+  if (v === a) return true;
+  if (!/^-?\d+(\.\d+)?$/.test(a)) return false;
+  const s = v.replace(/\s/g, ''), tries = [s.replace(/,/g, '')];
+  if (/^-?\d+,\d{1,2}$/.test(s)) tries.push(s.replace(',', '.'));
+  return tries.some(c => /^-?(\d+\.?\d*|\.\d+)$/.test(c) && Number(c) === Number(a));
+};
 /* q = { prompt, promptHtml?, big?, speak?:{text,lang}, options?:[..] | input:true, answer, explain?, optClass? } */
 const PRAISE = ['Super!', 'Shabash!', 'Brilliant!', 'Correct!', 'Well done!', 'Bravissima!', 'Yes!'];
 A.runQuiz = (root, cfg) => {
@@ -179,7 +213,7 @@ A.runQuiz = (root, cfg) => {
       const v = String(val).trim();
       if (v === '') return;
       answered = true;
-      const ok = v === String(cur.answer);
+      const ok = A.sameAnswer(v, String(cur.answer));
       marks.push(ok);
       if (ok) { score++; run++; } else run = 0;
       A.beep(ok);
@@ -322,5 +356,15 @@ A.levelPicker = onChange => {
     onclick: () => { A.state.level = i + 1; A.save(); paint(); onChange && onChange(); }
   }, h('span', { class: 'pips' }, '●'.repeat(i + 1) + '○'.repeat(2 - i)), n)));
   paint();
+  return wrap;
+};
+A.gradeSwitch = (line, note) => {
+  const wrap = h('div', { class: 'gradesw', role: 'group', 'aria-label': 'Class' });
+  const opts = [[3, 'Class 3', 'Bridge now'], [4, 'Class 4', 'From June 2027']];
+  wrap.append(...opts.map(([g, n, s]) => h('button', {
+    class: A.grade(line) === g ? 'on' : '', 'aria-pressed': A.grade(line) === g ? 'true' : 'false',
+    onclick: () => { if (A.grade(line) === g) return; A.state.grade[line] = g; A.save(); A.render(); }
+  }, h('b', {}, n), h('small', {}, s))));
+  if (note) wrap.append(h('p', { class: 'gnote' }, note));
   return wrap;
 };
